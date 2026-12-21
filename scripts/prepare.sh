@@ -10,9 +10,11 @@ mkdir openwrt
 clone_pinned() {
     local dir=$1 name=$2 rev=$3 url
     url=https://github.com/openwrt/$name.git
-    if [ -n "${GIT_CACHE:-}" ]; then url=file://$GIT_CACHE/$name; fi
     git init -q "$dir"
-    git -C "$dir" fetch -q --no-tags --depth=1 "$url" "$rev"
+    for delay in 1 5 15; do
+        git -C "$dir" fetch -q --no-tags --depth=1 "$url" "$rev" && break
+        sleep "$delay"
+    done
     git -C "$dir" checkout -q --detach "$rev"
     test "$(git -C "$dir" rev-parse HEAD)" = "$rev"
     test -z "$(git -C "$dir" status --porcelain)"
@@ -21,6 +23,7 @@ clone_pinned openwrt openwrt d6f8e7b7bef8307011b7fb58e68370a4ac5e4663
 cd openwrt
 git apply --index --whitespace=nowarn "$src/patches/spnm60du.patch"
 git write-tree | cmp - "$src/config/openwrt.tree"
+sha256sum -c "$src/config/boot-ack.sha256"
 mv .git /build/openwrt-history
 mkdir feeds
 clone_pinned feeds/packages packages 6e46ddbe2ddaee2b4381dbf1a5046ef942b8265b

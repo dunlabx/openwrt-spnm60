@@ -12,12 +12,12 @@ pin = f'kernel=6.18.66~{abi}-r1'
 optional = sorted(re.findall(r'^CONFIG_PACKAGE_(kmod-.*)=m$', (work/'.config').read_text(), re.M))
 manifest = (images/'openwrt-qualcommbe-ipq53xx-linksys_spnm60du_qsdk.manifest').read_text()
 installed = {line.split(' - ')[0] for line in manifest.splitlines()}
-assert optional and not installed.intersection(optional)
+assert len(optional) == 182 and not installed.intersection(optional)
 assert pin.replace('=', ' - ') in manifest.splitlines()
 root = work/'build_dir/target-aarch64_cortex-a53_musl/root-qualcommbe'
 dest = out/'matched-apks'
 dest.mkdir(exist_ok=True)
-assert (root/'etc/apk/keys/public-key.pem').read_bytes() == (work/'public-key.pem').read_bytes()
+assert (root/'etc/apk/keys/public-key.pem').read_bytes() == (Path(__file__).resolve().parents[1]/'config/release-key.pem').read_bytes()
 assert not list(root.rglob('*.apk'))
 assert (kernel/'Module.symvers').read_bytes() == (out/'Module.symvers').read_bytes()
 

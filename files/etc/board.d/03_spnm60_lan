@@ -1,0 +1,9 @@
+#!/bin/sh
+# SPDX-License-Identifier: GPL-2.0-only
+# Supply board defaults to config_generate. Leave an existing UCI network intact.
+. /lib/functions/uci-defaults.sh
+
+[ "$(board_name)" = "linksys,spnm60du-qsdk" ] || exit 0
+board_config_update
+ucidef_set_interface lan ipaddr 192.168.1.1 netmask 255.255.255.0
+board_config_flush

@@ -6,7 +6,7 @@ ENV DEBIAN_FRONTEND=noninteractive \
 
 RUN apt-get update \
  && apt-get install -y --no-install-recommends \
-      openssl xz-utils \
+      openssl xz-utils curl squashfs-tools zstd \
       bc \
       bison \
       build-essential \

@@ -1,4 +1,4 @@
-# Source manifest for 1.0.0
+# Source manifest for 1.0.1
 
 | Input | Identity |
 |---|---|
@@ -22,7 +22,9 @@ copyright notices remain in the assembled source.
 are available independently of this checkout. The [package manifest](https://dunlabx.github.io/openwrt-spnm60-kmods/kmods/6.18.66-1-4b249e7e0537a469b92ab2db872bdcb1/MANIFEST.json)
 records exact versions and dependencies. The [Linux source archive](https://github.com/dunlabx/openwrt-spnm60-kmods/releases/download/m32.165-sources/linux-6.18.66.tar.xz)
 is shared with the earlier module distribution. Module source and build
-inputs retain the RC1 label because the release reuses the exact binaries.
+inputs retain the RC1 label. The 1.0.1 build compiles the modules again,
+checks their contents against the published packages and uses the existing
+catalog only for the matching ABI. The local APK signatures differ.
 
 ## Reconstructing the firmware
 
@@ -31,11 +33,12 @@ and [repository generator](scripts/repositories.sh) for the final defaults.
 The public OpenWrt base plus the patch yields tree
 `640631455819f77e03159417d7bc007a594625cd`. The same tree is available
 as [openwrt-source.tar.xz](https://dunlabx.github.io/openwrt-spnm60-kmods/sources/1.0.0-rc1/openwrt-source.tar.xz).
-The installed kernel, modules, APK database and boot components are unchanged.
-Only the repository list and board revision strings differ in the final filesystem.
+The board overlay sets LAN to 192.168.1.1/24 on first configuration
+and preserves custom lists for future upgrades. The runtime package feeds
+are generated from the resolved kernel ABI.
 Fresh builds generate their own keys and may differ at the byte level.
 
-The [release](https://github.com/dunlabx/openwrt-spnm60/releases/tag/v1.0.0)
+The [1.0.0 source supplement](https://github.com/dunlabx/openwrt-spnm60/releases/tag/v1.0.0)
 includes `source-inputs-1.0.0.tar` with pinned LuCI and packages feed
 snapshots, 56 upstream source downloads, a package license inventory and
 internal checksums. Verify the outer archive against `SHA256SUMS`, extract
@@ -43,6 +46,28 @@ to an empty directory and run `sha256sum -c SHA256SUMS` there. The files
 under `dl/` use the names expected by the OpenWrt recipes. Additional
 host tools and compiler prerequisites are fetched during a normal build.
 The live package indexes are separate from the pinned build inputs.
+
+The [source downloader](scripts/download.sh) pins that archive, Linux and
+[OpenVPN backports](https://dunlabx.github.io/openwrt-spnm60-kmods/sources/1.0.0-rc1/ovpn-backports-7.2.0.2026082800.tar.gz)
+by SHA-256. GitHub supplies the three pinned Git checkouts. OpenWrt download
+mirrors and upstream projects supply the remaining recipe inputs. Docker Hub
+and Debian supply the build environment. The [1.0.1 release](https://github.com/dunlabx/openwrt-spnm60/releases/tag/v1.0.1)
+includes the resolved OpenWrt and kernel configs, ABI, symbols, package
+manifest, build manifest and checksums. Its tagged source contains the
+complete board delta and build scripts.
+
+## Radio firmware
+
+The [automatic extractor](scripts/firmware.py) uses the public
+[1.0.0 Sysupgrade image](https://github.com/dunlabx/openwrt-spnm60/releases/download/v1.0.0/openwrt-spnm60du-1.0.0-sysupgrade.bin)
+with SHA-256 `894ea738ee512bd7730a972cc3577e70679aa87fdc4e6aaed74fca061744c882`.
+The [radio manifest](config/radio.sha256) specifies every IPQ5332 and QCN6432
+file relative to `lib/firmware/ath12k/`, including board data and regulatory
+databases. These separately licensed Qualcomm files are distributed inside
+complete images. No standalone redistribution permission is implied.
+The original filenames, content and directory layout are preserved.
+No device-specific calibration, keys, old kernel, modules or settings
+are imported from that image.
 
 ## Notices
 

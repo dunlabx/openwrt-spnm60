@@ -13,15 +13,9 @@ sha256sum -c "$src/config/boot-ack.sha256"
 cp "$src/config/router.seed" .config
 mkdir -p files
 cp -a "$src"/files/. files/
-mkdir -p files/lib/firmware/ath12k
-(
-    cd files/lib/firmware/ath12k
-    while read -r digest path; do
-        install -Dm644 "/radio/$path" "$path"
-    done < "$src/config/radio.sha256"
-    sha256sum -c "$src/config/radio.sha256"
-)
-printf '%s\n' "spnm60du-1.0.0-$(cut -c1-12 "$src/config/openwrt.tree")" > version
+(cd files/lib/firmware/ath12k && sha256sum -c "$src/config/radio.sha256")
+version=$(cat "$src/config/version")
+printf '%s\n' "spnm60du-$version-$(cut -c1-12 "$src/config/openwrt.tree")" > version
 printf '%s\n' "$SOURCE_DATE_EPOCH" > version.date
 make defconfig
 python3 "$src/scripts/check-config.py" "$src/config/router.seed" .config
@@ -32,11 +26,9 @@ abi=$(cat "$kernel/.vermagic")
 [[ "$abi" =~ ^[a-f0-9]{32}$ ]]
 grep '=[ym]' "$kernel/.config.set" | LC_ALL=C sort | staging_dir/host/bin/mkhash md5 | cmp - "$kernel/.vermagic"
 test "$(cat "$kernel/include/config/kernel.release")" = 6.18.66
-# Downstream rebuilds have their own package key. Keep the distribution
-# key as well, unless the builder already uses that key.
-if ! cmp -s public-key.pem "$src/config/release-key.pem"; then
-    install -Dm644 "$src/config/release-key.pem" files/etc/apk/keys/spnm60du.pem
-fi
+# Only the distribution key and the OpenWrt snapshot key belong on the router.
+# The ephemeral key for the local APK build stays inside this build.
+install -Dm644 "$src/config/release-key.pem" files/etc/apk/keys/public-key.pem
 mkdir -p files/etc/apk/repositories.d
 bash "$src/scripts/repositories.sh" "$abi" > files/etc/apk/repositories.d/distfeeds.list
 cp "$kernel/.vermagic" /out/kernel.abi

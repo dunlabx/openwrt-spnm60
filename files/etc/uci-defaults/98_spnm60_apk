@@ -38,7 +38,7 @@ for file in "$dir"/distfeeds.list "$dir"/*.list /etc/apk/repositories; do
         sub(/[[:space:]]+$/, "", url)
         sub(/^(ndx|v3|v2)[[:space:]]+/, "", url)
         sub(/^@[^[:space:]]+[[:space:]]+/, "", url)
-        if (url ~ /^https?:\/\/downloads\.openwrt\.org\/(snapshots|releases\/[^\/]+)\/targets\/[^\/]+\/[^\/]+\/(kmods\/|packages(\/|$))/) next
+        if (url ~ /^https?:\/\/downloads\.openwrt\.org\/(snapshots|releases\/[^\/]+)\/targets\/(qualcommax\/ipq50xx|qualcommbe\/ipq53xx)\/(kmods\/|packages(\/|$))/) next
         if (url ~ /^https?:\/\/dunlabx\.github\.io\/openwrt-spnm60-kmods\/kmods\//) next
         if (url ~ /^https:/ && url in managed) next
         if ($0 == "# Unverified IPQ50xx candidates only. Keep the exact APK kernel dependency.") next

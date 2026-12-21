@@ -1,0 +1,47 @@
+#!/usr/bin/env python3
+# SPDX-License-Identifier: GPL-2.0-only
+"""Limit distribution builds to reviewed inputs from a clean Git checkout."""
+from pathlib import Path
+import re
+import subprocess
+from firmware import SOURCE, require, sha
+
+def git(*args):
+    return subprocess.check_output(['git', '-c', f'safe.directory={SOURCE}', '-C', SOURCE,
+                                    *args], text=True).strip()
+
+require(not git('status', '--porcelain', '--untracked-files=no'), 'modified build inputs')
+allowed = set('''.dockerignore .gitattributes .gitignore Dockerfile LICENSE README.md SOURCES.md
+config/boot-ack.sha256 config/openwrt.tree config/radio.sha256 config/release-key.pem
+config/router.seed config/version files/etc/board.d/03_spnm60_lan files/etc/config/dhcp
+files/etc/config/ubihealthd files/etc/uci-defaults/98_spnm60_apk
+files/etc/uci-defaults/99_fix14_default_wifi files/lib/upgrade/keep.d/spnm60du-repositories
+patches/spnm60du.patch scripts/build.sh scripts/catalog.py scripts/check-config.py
+scripts/download.sh scripts/export.sh scripts/firmware.py scripts/prepare.sh
+scripts/release.sh scripts/repositories.sh scripts/source-check.py scripts/verify.py
+scripts/test-packages.py'''.split())
+tracked = set(git('ls-files').splitlines())
+require(tracked == allowed, f'unreviewed release paths: {tracked ^ allowed}')
+for name in tracked:
+    path = SOURCE / name
+    require(path.is_file() and not path.is_symlink(), name)
+    data = path.read_bytes()
+    require(b'\0' not in data and not re.search(
+        rb'-----BEGIN [^\n]*PRIV[A]TE KEY|/Use[r]s/[^/]+/|github_pat_\w{10,}|gh[pousr]_\w{20,}',
+        data), name)
+for area in ('files', 'scripts', 'config', 'patches'):
+    for path in (SOURCE / area).rglob('*'):
+        require(not path.is_symlink(), str(path))
+        if not path.is_dir():
+            require(str(path.relative_to(SOURCE)) in tracked, str(path))
+for name, digest in {
+    'config/router.seed': '9b709e3adfea46708a7cabc104cb2f47a546513a1d8423ccc3ea1d9089385aa4',
+    'config/boot-ack.sha256': 'ed9d9da954154384771414fe6bd70af534918bdb9bd4a8f9cb9d2a00bfb38fba',
+    'config/radio.sha256': '471beae0030a6130741a4a98ff40f055efb617970348bad3e94e13db53fee2f0',
+    'config/release-key.pem': '01ad84805fced34a130b9530a3ba235c61d170cc18c6d78771a22a4674d83158',
+    'patches/spnm60du.patch': '86a0578d7cbd8129f7e2166f590d3f731fc5a7831f7434de23e59ae9bb4a4c92',
+}.items():
+    require(sha((SOURCE / name).read_bytes()) == digest, name)
+require(re.fullmatch(r'\d+\.\d+\.\d+', (SOURCE / 'config/version').read_text().strip()),
+        'invalid version')
+print('Reviewed board source', git('rev-parse', 'HEAD'))
