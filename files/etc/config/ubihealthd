@@ -1,0 +1,2 @@
+# Intentionally empty in the RAM-only diagnostic image. This prevents the
+# package's first-boot defaults from enabling its optional background daemon.

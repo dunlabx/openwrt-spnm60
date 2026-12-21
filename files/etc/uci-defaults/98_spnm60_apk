@@ -1,0 +1,56 @@
+#!/bin/sh
+# Read immutable defaults after the settings overlay has been restored.
+(
+set -eu
+dir=/etc/apk/repositories.d
+defaults=/rom/etc/apk/repositories.d/distfeeds.list
+[ -s "$defaults" ] && [ -d "$dir" ] && [ ! -L "$dir" ] || exit 1
+umask 077
+done_dist=0
+tmp=
+trap 'if [ -n "$tmp" ]; then rm -f "$tmp"; fi' EXIT
+for file in "$dir"/distfeeds.list "$dir"/*.list /etc/apk/repositories; do
+    [ ! -L "$file" ] || exit 1
+    input=$file
+    dist=0
+    if [ "$file" = "$dir/distfeeds.list" ]; then
+        [ "$done_dist" = 0 ] || continue
+        done_dist=1
+        dist=1
+    fi
+    if [ ! -f "$file" ]; then
+        [ ! -e "$file" ] || exit 1
+        [ "$dist" = 1 ] || continue
+        input=/dev/null
+    fi
+    tmp=$(mktemp "$file.XXXXXX") || exit 1
+    [ "$input" = /dev/null ] || cp -p "$input" "$tmp" || exit 1
+    awk -v dist="$dist" '
+      NR == FNR {
+        if (dist) print
+        managed[$0] = 1
+        next
+      }
+      {
+        url = $0
+        sub(/^[[:space:]]+/, "", url)
+        sub(/[[:space:]]+#.*/, "", url)
+        sub(/[[:space:]]+$/, "", url)
+        sub(/^(ndx|v3|v2)[[:space:]]+/, "", url)
+        sub(/^@[^[:space:]]+[[:space:]]+/, "", url)
+        if (url ~ /^https?:\/\/downloads\.openwrt\.org\/(snapshots|releases\/[^\/]+)\/targets\/[^\/]+\/[^\/]+\/(kmods\/|packages(\/|$))/) next
+        if (url ~ /^https?:\/\/dunlabx\.github\.io\/openwrt-spnm60-kmods\/kmods\//) next
+        if (url ~ /^https:/ && url in managed) next
+        if ($0 == "# Unverified IPQ50xx candidates only. Keep the exact APK kernel dependency.") next
+        if ($0 == "# Official OpenWrt applications for aarch64_cortex-a53.") next
+        print
+      }
+    ' "$defaults" "$input" > "$tmp" || exit 1
+    if [ -f "$file" ] && cmp -s "$file" "$tmp"; then
+        rm -f "$tmp"
+    else
+        mv -f "$tmp" "$file" || exit 1
+    fi
+    tmp=
+done
+)

@@ -1,0 +1,9 @@
+dc97912a2648015d34822f57619c64519fb45cc51ef541e767bb1d1e80b666cb  package/utils/spnm60du-boot-ack/src/boot_ack.c
+f76d4814539500aa50e651cd4a5522253b5d7f57f2f71cd2c9d3e2ec31244172  package/utils/spnm60du-boot-ack/src/mtd_backend.c
+a9748ac816370ea41aee41733954b47faedca6e53374ec5f4e5f5e02df465c41  package/utils/spnm60du-boot-ack/src/mtd_backend.h
+9b8df422385c62a9f3ecb8a8f71c464529f424aeff2d76f97a44af92e950ac62  package/utils/spnm60du-boot-ack/src/policy.c
+7de586bd484559163ef0ac22e197c32676f3cfd59065b973b11c155a02f2984e  package/utils/spnm60du-boot-ack/src/policy.h
+7a6f0e60237598f67b990fffc369f3ff21fd387cc368fb1bf6e5157e6682da15  package/utils/spnm60du-boot-ack/src/runtime_guard.c
+5cbcb3b51c0fa236c576cc1825af4585b777fe877fa34abfd3c9d3fd4cdf0eb9  package/utils/spnm60du-boot-ack/src/runtime_guard.h
+7665c0f5bc2c60ced4a971e0ca3ff567a292759c7ad26de5edad350aff27dbb0  package/utils/spnm60du-boot-ack/files/spnm60-boot-ack.init
+76dc0d1a09ead912104c1417a10cf35b34293bdf6992d604965ce1e554b8d844  package/utils/spnm60du-boot-ack/Makefile

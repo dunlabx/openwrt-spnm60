@@ -1,0 +1,55 @@
+#!/bin/sh
+# Fix14: ship a *disabled* default wireless configuration so that `wifi config`
+# / `wifi up` have something to act on once the radios come up.  Without this,
+# `iw dev` is empty even with phy0 registered because interface creation is
+# userspace-driven (mac80211 add_interface).
+#
+# Build-18 (Track 3): also ship a *disabled* radio1 stanza for the external
+# QCN6432 (5 GHz, path platform/qcn6432) - the radio verified HARDWARE-PROVEN
+# end-to-end in Build-17.  On initramfs first boot /etc/board.json may not
+# exist yet when init.d/boot runs, so the runtime `wifi config` generation
+# can miss the radios; shipping both stanzas gives standard UCI/netifd a
+# complete first-boot state.  Values (band 5g, channel 36, EHT80) match what
+# `wifi config` generated on the real hardware.  Both radios stay DISABLED:
+# enabling radios is the operator's decision (never ship test credentials).
+# `wifi config` still appends/updates anything missing via its standard
+# detection path - this file does not fight it ([ -f ... ] && exit 0).
+
+[ -f /etc/config/wireless ] && exit 0
+
+uci -q batch <<'UCI'
+set wireless.radio0=wifi-device
+set wireless.radio0.type='mac80211'
+set wireless.radio0.path='platform/c000000.wifi'
+set wireless.radio0.channel='1'
+set wireless.radio0.band='2g'
+set wireless.radio0.htmode='HE20'
+set wireless.radio0.disabled='1'
+set wireless.radio0.country='00'
+
+set wireless.default_radio0=wifi-iface
+set wireless.default_radio0.device='radio0'
+set wireless.default_radio0.network='lan'
+set wireless.default_radio0.mode='ap'
+set wireless.default_radio0.ssid='OpenWrt'
+set wireless.default_radio0.encryption='none'
+
+set wireless.radio1=wifi-device
+set wireless.radio1.type='mac80211'
+set wireless.radio1.path='platform/qcn6432'
+set wireless.radio1.channel='36'
+set wireless.radio1.band='5g'
+set wireless.radio1.htmode='EHT80'
+set wireless.radio1.disabled='1'
+set wireless.radio1.country='00'
+
+set wireless.default_radio1=wifi-iface
+set wireless.default_radio1.device='radio1'
+set wireless.default_radio1.network='lan'
+set wireless.default_radio1.mode='ap'
+set wireless.default_radio1.ssid='OpenWrt'
+set wireless.default_radio1.encryption='none'
+UCI
+uci -q commit wireless
+
+exit 0

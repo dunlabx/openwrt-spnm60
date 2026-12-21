@@ -1,0 +1,16 @@
+/upstream/
+/artifacts/
+/out/
+/build/
+/radio/
+/signing/
+/graphify-out/
+.DS_Store
+__pycache__/
+*.pyc
+*.apk
+*.img
+*.bin
+private-key*
+*.key
+*.log
