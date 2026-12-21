@@ -5,15 +5,18 @@ This port uses Linux 6.18.66, the kernel's native ATH12K driver and the
 Qualcomm IPQ5332 networking stack. It is independent of Linksys and the
 official OpenWrt release builds.
 
+[![Support the Developer](https://img.shields.io/badge/❤️_Support_the_Developer-→-blue?style=for-the-badge)](https://dunlabx.github.io)
+
 [Download from GitHub Releases](https://github.com/dunlabx/openwrt-spnm60/releases/tag/v1.0.1) ·
 [Package catalog](https://dunlabx.github.io/openwrt-spnm60-kmods/) ·
 [Module sources](https://github.com/dunlabx/openwrt-spnm60-kmods/tree/2958d4e11b225618892492b815fce2dd63edcd00/sources/1.0.0-rc1)
 
-**Version 1.0.1 is a prerelease pending hardware acceptance.** It automates
-radio firmware acquisition, sets explicit LAN defaults and checks the eight
-package sources. [Version 1.0.0](https://github.com/dunlabx/openwrt-spnm60/releases/tag/v1.0.0)
-remains the stable release. The owner reported an overall pass for 1.0.0-rc1.
-Stock installation and physical upgrades of 1.0.1 remain unverified.
+**Version 1.0.1 is the current stable release.** The owner confirmed that
+preliminary hardware testing passed and accepted the firmware for daily use.
+Extended testing is ongoing. The installation method and individual feature
+results were not recorded. [Version 1.0.0](https://github.com/dunlabx/openwrt-spnm60/releases/tag/v1.0.0)
+remains available for recovery.
+
 Keep a known working recovery route. Use a wired connection and stable
 power throughout installation. Do not install on another board revision.
 
@@ -221,3 +224,7 @@ otherwise. Preserve the upstream OpenWrt, Linux and Qualcomm notices,
 individual licenses, exceptions and dual-license terms in the source tree.
 Radio firmware has separate licensing and is excluded from the source tree.
 [Build inputs and attribution](SOURCES.md) identify the release sources.
+
+## Support
+
+[![Support the Developer](https://img.shields.io/badge/❤️_Support_the_Developer-→-blue?style=for-the-badge)](https://dunlabx.github.io)
