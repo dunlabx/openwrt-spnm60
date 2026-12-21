@@ -10,9 +10,9 @@ import tarfile
 import tempfile
 
 SOURCE = Path(__file__).resolve().parents[1]
-URL = ('https://github.com/dunlabx/openwrt-spnm60/releases/download/v1.0.0/'
-       'openwrt-spnm60du-1.0.0-sysupgrade.bin')
-DIGEST = '894ea738ee512bd7730a972cc3577e70679aa87fdc4e6aaed74fca061744c882'
+URL = ('https://github.com/dunlabx/openwrt-spnm60/releases/download/v1.0.1/'
+       'openwrt-spnm60du-1.0.1-sysupgrade.bin')
+DIGEST = '1aefdef7c6b8c79ebec244c33d9f8bd5ca499e28602a6cab830aa220570119c2'
 RADIOS = Path('lib/firmware/ath12k')
 PEB = 128 * 1024
 
@@ -55,17 +55,25 @@ def rootfs(ubi):
 
 def manifest():
     files = {}
-    for line in (SOURCE / 'config/radio.sha256').read_text().splitlines():
-        digest, name = line.split()
-        require(re.fullmatch(r'(IPQ5332|QCN6432)/hw1\.0/'
-                             r'((board|regdb)\.bin|(iu_fw|q6_fw[012])\.(mdt|b\d\d))',
-                             name) and name not in files, 'unexpected radio file')
-        files[name] = digest
-    require(len(files) == 32, 'incomplete radio manifest')
+    for chip, count in [('IPQ5332', 26), ('QCN6432', 6)]:
+        sums = SOURCE / 'firmware/ath12k' / chip / 'SHA256SUMS'
+        lines = sums.read_text().splitlines()
+        require(len(lines) == count, f'{chip} file count')
+        for line in lines:
+            digest, relative = line.split()
+            name = f'{chip}/{relative}'
+            require(re.fullmatch(r'(IPQ5332|QCN6432)/hw1\.0/'
+                                 r'((board|regdb)\.bin|(iu_fw|q6_fw[012])\.(mdt|b\d\d))',
+                                 name) and name not in files, 'unexpected radio file')
+            files[name] = digest
+    canonical = ''.join(f'{digest}  {name}\n' for name, digest in files.items())
+    require(canonical == (SOURCE / 'config/radio.sha256').read_text(),
+            'radio inventory differs from the original release')
     return files
 
 
 def acquire(dest):
+    files = manifest()
     with tempfile.TemporaryDirectory() as tmp:
         image = Path(tmp) / 'image.bin'
         subprocess.run(['curl', '-q', '-fsSL', '--proto', '=https', '--retry', '4',
@@ -75,7 +83,7 @@ def acquire(dest):
         with tarfile.open(image, 'r:') as archive:
             ubi = archive.extractfile('sysupgrade-linksys,spnm60du/root').read()
             squash.write_bytes(rootfs(ubi))
-        for name, digest in manifest().items():
+        for name, digest in files.items():
             data = subprocess.check_output(['unsquashfs', '-cat', squash, RADIOS / name])
             require(sha(data) == digest, name)
             path = dest / RADIOS / name

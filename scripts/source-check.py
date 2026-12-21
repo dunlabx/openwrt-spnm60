@@ -11,8 +11,9 @@ def git(*args):
                                     *args], text=True).strip()
 
 require(not git('status', '--porcelain', '--untracked-files=no'), 'modified build inputs')
-allowed = set('''.dockerignore .gitattributes .gitignore Dockerfile LICENSE README.md SOURCES.md
+allowed = set('''.dockerignore .gitattributes .gitignore Dockerfile LICENSE README.md SOURCES.md build.sh
 config/boot-ack.sha256 config/openwrt.tree config/radio.sha256 config/release-key.pem
+firmware/ath12k/IPQ5332/SHA256SUMS firmware/ath12k/QCN6432/SHA256SUMS
 config/router.seed config/version files/etc/board.d/03_spnm60_lan files/etc/config/dhcp
 files/etc/config/ubihealthd files/etc/uci-defaults/98_spnm60_apk
 files/etc/uci-defaults/99_fix14_default_wifi files/lib/upgrade/keep.d/spnm60du-repositories
@@ -20,6 +21,12 @@ patches/spnm60du.patch scripts/build.sh scripts/catalog.py scripts/check-config.
 scripts/download.sh scripts/export.sh scripts/firmware.py scripts/prepare.sh
 scripts/release.sh scripts/repositories.sh scripts/source-check.py scripts/verify.py
 scripts/test-packages.py'''.split())
+for version in ('v1.0.0', 'v1.0.1'):
+    allowed.update(f'reproducibility/{version}/{name}' for name in
+                   ('BUILD_MANIFEST.json', 'package.manifest', 'SHA256SUMS'))
+allowed.update('reproducibility/v1.0.1/' + name for name in
+               ('Module.symvers', 'kernel.abi', 'kernel.config', 'kernel.config.set',
+                'openwrt.config'))
 tracked = set(git('ls-files').splitlines())
 require(tracked == allowed, f'unreviewed release paths: {tracked ^ allowed}')
 for name in tracked:
@@ -29,7 +36,7 @@ for name in tracked:
     require(b'\0' not in data and not re.search(
         rb'-----BEGIN [^\n]*PRIV[A]TE KEY|/Use[r]s/[^/]+/|github_pat_\w{10,}|gh[pousr]_\w{20,}',
         data), name)
-for area in ('files', 'scripts', 'config', 'patches'):
+for area in ('files', 'scripts', 'config', 'patches', 'firmware', 'reproducibility'):
     for path in (SOURCE / area).rglob('*'):
         require(not path.is_symlink(), str(path))
         if not path.is_dir():

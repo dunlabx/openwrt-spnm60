@@ -1,0 +1,106 @@
+{
+  "schema": 2,
+  "kernel": "6.18.66",
+  "kernel_abi": "4b249e7e0537a469b92ab2db872bdcb1",
+  "architecture": "aarch64_cortex-a53",
+  "target": "qualcommbe/ipq53xx",
+  "openwrt_source_commit": "01ede9e4ef2cd7166b01721f9da46a42ee043fe3",
+  "openwrt_source_tree": "640631455819f77e03159417d7bc007a594625cd",
+  "upstream_base": "d6f8e7b7bef8307011b7fb58e68370a4ac5e4663",
+  "board_patch_sha256": "86a0578d7cbd8129f7e2166f590d3f731fc5a7831f7434de23e59ae9bb4a4c92",
+  "kernel_package_version": "6.18.66~4b249e7e0537a469b92ab2db872bdcb1-r1",
+  "source_date_epoch": 1797724800,
+  "toolchain": {
+    "gcc": "14.4.0",
+    "binutils": "2.46.1",
+    "libc": "musl",
+    "builder": "sha256:bb864263e3a64679e26b159e931234ec3fb205ec19605e32ff68e529bb9e9ed4"
+  },
+  "public_key_sha256": "01ad84805fced34a130b9530a3ba235c61d170cc18c6d78771a22a4674d83158",
+  "repository": "https://dunlabx.github.io/openwrt-spnm60-kmods/kmods/6.18.66-1-4b249e7e0537a469b92ab2db872bdcb1/packages.adb",
+  "optional_packages": 182,
+  "installed_packages": 148,
+  "module_struct_bytes": 704,
+  "modules_publication_commit": "2958d4e11b225618892492b815fce2dd63edcd00",
+  "release_tag": "v1.0.0",
+  "firmware_revision": "spnm60du-1.0.0-640631455819",
+  "firmware_source_commit": "7e0a1cb64c5a9b67f1352b3f71550c71870795c6",
+  "firmware_source_tree": "03a54867e7a76b29513668f65df52787f5c50fbe",
+  "build_mode": "Native Linux ARM64, existing clean kernel FIT and installed root from the accepted candidate, repackaged with new repository defaults and revision strings",
+  "hardware_acceptance": {
+    "1.0.0-rc1": "Overall pass reported by owner. No individual results or installation path supplied.",
+    "1.0.0": "Image and package checks only. No independent physical test of final images recorded."
+  },
+  "kernel_fit_sha256": "f62c808ca2246e2074de2ec7a8e87bf129ea2c73859194b7a892b6a84edb5e83",
+  "ubi_sha256": "3deb7aa49f0e2d2fa25b1956a666a2811175784d22cc70d55bd10e8b05845a46",
+  "filesystem_sha256": "a54448848afb2241cbd1455ce5db1babbd416da3457820b2c3e0cad0f28c4f76",
+  "source_inputs": {
+    "Module.symvers": "fa1b582f0b14c457efca8f325b0d4c9a783b35d1b6efe9b07a508a3d990606ca",
+    "config.buildinfo": "75cb6c3f6d48963515823364b95f99ce8687ddba7ad493d597571bd97b55efd3",
+    "feeds.buildinfo": "b09f873e9107d5740a32420d9d5fe75fe747f5c33bca347b13cc642e44ae29e1",
+    "kernel.abi": "b39314100abfd6e46710091372ff42fdceed493e5ae7b4f0cfc7897ad116e674",
+    "kernel.config": "cf1255faed9ffac7b81bad0378f412c13d8794e73bd4d11c3b7fd78077c0d9ec",
+    "kernel.config.set": "718ea7d2d80097a2b9f5626803c5f3c1d5cb6ab7554575a1aac1dc7efda27604",
+    "kernel.release": "c689d64552a51b2185f584d02523f93f1e539f581a79d8a146bed967f9b460fa",
+    "openwrt.config": "1a8d7daf279dbf97b6a2d902847a8f4dbbce786982b1efcde28230083edde94c",
+    "qca-nss-ppe-13.0.2.symvers": "e1bba2c1cdb5acbb3d734deb94fd11e04453baad11bc413903728312ee621168",
+    "qca-ssdk-13.0.2.symvers": "60e2ecf43866eb84e63591546373fecf9f96b1d87d4442c922d39e94fad9d6c9"
+  },
+  "repositories": [
+    "https://downloads.openwrt.org/snapshots/packages/aarch64_cortex-a53/base/packages.adb",
+    "https://downloads.openwrt.org/snapshots/packages/aarch64_cortex-a53/packages/packages.adb",
+    "https://downloads.openwrt.org/snapshots/packages/aarch64_cortex-a53/luci/packages.adb",
+    "https://downloads.openwrt.org/snapshots/packages/aarch64_cortex-a53/routing/packages.adb",
+    "https://downloads.openwrt.org/snapshots/packages/aarch64_cortex-a53/telephony/packages.adb",
+    "https://downloads.openwrt.org/snapshots/packages/aarch64_cortex-a53/video/packages.adb",
+    "https://downloads.openwrt.org/snapshots/targets/qualcommax/ipq50xx/packages/packages.adb",
+    "https://dunlabx.github.io/openwrt-spnm60-kmods/kmods/6.18.66-1-4b249e7e0537a469b92ab2db872bdcb1/packages.adb"
+  ],
+  "index_sha256_at_validation": {
+    "https://downloads.openwrt.org/snapshots/packages/aarch64_cortex-a53/base/packages.adb": "51a63ac7e3392139ac7806bc1b01978d6e83eb1abc18cf440a3d38cc86d1dbd7",
+    "https://downloads.openwrt.org/snapshots/packages/aarch64_cortex-a53/packages/packages.adb": "75d5b5aa381d1a29d67215ee97cf5a76d61239714b7aed216d862451360fe6fe",
+    "https://downloads.openwrt.org/snapshots/packages/aarch64_cortex-a53/luci/packages.adb": "58b828aac96dabde764e0eb8fbb0af94f6b02e9031ac2bdb79437d1ff5aa5db7",
+    "https://downloads.openwrt.org/snapshots/packages/aarch64_cortex-a53/routing/packages.adb": "35d9b9d20f10b9551b131d3c90b0f81dc7d3d0d441cb70e1ee33c2c894b04843",
+    "https://downloads.openwrt.org/snapshots/packages/aarch64_cortex-a53/telephony/packages.adb": "8841555cfa5a1a6a149374c35b9bc4c1e5cbe69a0ab39996b7803521972dac35",
+    "https://downloads.openwrt.org/snapshots/packages/aarch64_cortex-a53/video/packages.adb": "bc80c3c60c96ecbc4fe8cb474794c2cdc17ec79569c13768d485ea6a856e6ddc",
+    "https://downloads.openwrt.org/snapshots/targets/qualcommax/ipq50xx/packages/packages.adb": "0dae83f277e0e923ef8b9eb3c105a0d35067148c2f03804a64116ace2b0c6cea",
+    "https://dunlabx.github.io/openwrt-spnm60-kmods/kmods/6.18.66-1-4b249e7e0537a469b92ab2db872bdcb1/packages.adb": "adebb62f6987f896e0c687b4466f60cb08a707fc14282efd96c71d0d02326cfc"
+  },
+  "apk_kernel_pin": "kernel=6.18.66~4b249e7e0537a469b92ab2db872bdcb1-r1",
+  "package_validation": {
+    "method": "LuCI package-manager-call with firmware APK and stock trust settings in isolated ARM64 roots",
+    "individual_and_joint_installs": [
+      "iptables-zz-legacy",
+      "ip6tables-zz-legacy",
+      "xtables-legacy",
+      "kmod-wireguard wireguard-tools luci-proto-wireguard",
+      "tailscale",
+      "luci-app-sqm sqm-scripts"
+    ],
+    "original_packages_preserved": 148,
+    "original_module_files_preserved": 53,
+    "joint_install_added": 31,
+    "limitations": "No live router service, firewall, RF, or throughput validation. Snapshot content may change."
+  },
+  "changed_rootfs_paths": [
+    "etc/apk/repositories.d/distfeeds.list",
+    "etc/banner",
+    "etc/openwrt_release",
+    "etc/openwrt_version",
+    "usr/lib/os-release"
+  ],
+  "artifact_sha256": {
+    "openwrt-spnm60du-1.0.0-factory.img": "6fb02a902e56b2355468bcfe1168cc595ddcc4ea7edfed288473a236b31acca2",
+    "openwrt-spnm60du-1.0.0-sysupgrade.bin": "894ea738ee512bd7730a972cc3577e70679aa87fdc4e6aaed74fca061744c882",
+    "package.manifest": "39de9c9f4fb9001ff8f636864fa18f6b711eb62c0fabb0dbf5e44b874ffa9ffc",
+    "SOURCES.md": "9c348abf2235f68967f01265c15195ae0f5a9c1da491bf298238eb2512f0076f",
+    "source-inputs-1.0.0.tar": "3b1ebb79bdf5b7db3dca9514849d75be335747c7ac622292a47d6084c4275629"
+  },
+  "artifact_bytes": {
+    "openwrt-spnm60du-1.0.0-factory.img": 17564367,
+    "openwrt-spnm60du-1.0.0-sysupgrade.bin": 21985618,
+    "package.manifest": 4686,
+    "SOURCES.md": 4005,
+    "source-inputs-1.0.0.tar": 265185280
+  }
+}

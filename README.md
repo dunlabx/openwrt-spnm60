@@ -14,8 +14,7 @@ official OpenWrt release builds.
 **Version 1.0.1 is the current stable release.** The owner confirmed that
 preliminary hardware testing passed and accepted the firmware for daily use.
 Extended testing is ongoing. The installation method and individual feature
-results were not recorded. [Version 1.0.0](https://github.com/dunlabx/openwrt-spnm60/releases/tag/v1.0.0)
-remains available for recovery.
+results were not recorded.
 
 Keep a known working recovery route. Use a wired connection and stable
 power throughout installation. Do not install on another board revision.
@@ -38,9 +37,10 @@ different address and radio state. The clean LAN uses `192.168.1.1/24`
 
 ## Select the right file
 
-Download one image and `SHA256SUMS` from the **same** release. The release
-also supplies the package manifest and build information. On macOS, verify
-the selected file in the download directory with the appropriate command.
+Download one image and `SHA256SUMS` from the **same** release.
+[Build records](reproducibility/v1.0.1/) include the installed package list,
+resolved configurations, symbol versions and original build manifest.
+On macOS, verify your download with the command for the chosen file.
 
 ```sh
 grep '  openwrt-spnm60du-1.0.1-factory.img$' SHA256SUMS | shasum -a 256 -c -
@@ -162,31 +162,33 @@ and 6.72–7.07% Speedtest loss under load. The cause remains open. Bluetooth an
 
 ## Build on native ARM64 Linux
 
-Use a native ARM64 Docker engine with Git, internet access, a case-sensitive
-Docker volume and an empty output directory. Allow at least 20 GiB of free
-build space and 8 GB of RAM. The builder defaults to 12 jobs. Use a clean
-clone. For a historical release, check out its tag before building.
+Use a native ARM64 Linux Docker engine with Git, internet access, 8 GB of
+RAM and at least 20 GiB of free build space. Start from a dedicated clone.
 
 ```sh
 git clone https://github.com/dunlabx/openwrt-spnm60.git
 cd openwrt-spnm60
-docker build --platform linux/arm64 -t spnm60-builder .
-mkdir out
-volume=$(docker volume create)
-docker run --rm --platform linux/arm64 \
-  -v "$volume:/build" -v "$PWD:/src:ro" -v "$PWD/out:/out" \
-  spnm60-builder bash /src/scripts/release.sh
+./build.sh
 ```
 
-The [builder](Dockerfile) installs Debian prerequisites. The
-[release script](scripts/release.sh) checks the source inventory, fetches
-pinned OpenWrt and feed revisions, applies the board patch and verifies
-the resulting Git tree and all nine boot acknowledgement inputs. It
-[downloads source archives](scripts/download.sh) and automatically
-[retrieves both radios](scripts/firmware.py) from the public 1.0.0
-Sysupgrade image. It checks the image hash before parsing it and the
-[32 file digests](config/radio.sha256) before staging them. Only these
-radio files enter the build. Factory calibration stays on each device.
+Find the Factory and Sysupgrade images in **`out/release/`**. The
+[launcher](build.sh) builds the [Docker environment](Dockerfile), runs
+12 jobs on a fresh case-sensitive volume and removes that volume when the
+container exits. Move any existing `out/` directory before building again.
+
+For a pinned rebuild use the **build commit linked in the
+[release notes](https://github.com/dunlabx/openwrt-spnm60/releases/tag/v1.0.1)**.
+The original tag records the firmware as shipped. Its download scripts
+refer to retired assets. Use a Git clone for the source checks.
+
+The [release script](scripts/release.sh) checks the source inventory,
+fetches pinned OpenWrt and feed revisions, applies the board patch and
+verifies the resulting Git tree and all nine boot acknowledgement inputs.
+It [downloads source archives](scripts/download.sh) and automatically
+[extracts the radio firmware](scripts/firmware.py) from the published
+1.0.1 Sysupgrade image. It verifies the complete image before parsing it,
+then checks [all 32 files](config/radio.sha256). No private files or manual
+downloads are required. Factory calibration stays on each device.
 
 The build compiles host tools, the cross compiler, Linux, drivers, userspace
 and optional packages. It checks module dependencies, the actual kernel ABI,
@@ -210,7 +212,7 @@ docker run --rm --platform linux/arm64 \
 ```
 
 Local APKs in `out/matched-apks/` use a fresh build key. The images trust
-the published project and snapshot keys. Keep your build volume private.
+the published project and snapshot keys. Keep the local output private.
 Only distribute reviewed images and corresponding sources. A changed ABI
 requires a separately signed, verified feed at its new URL. Preserve older
 feeds and their sources. See the [module publisher](https://github.com/dunlabx/openwrt-spnm60-kmods#readme).

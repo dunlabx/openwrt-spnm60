@@ -1,0 +1,127 @@
+{
+  "kernel_fit": {
+    "bootloader_authentication": "NOT_QUALIFIED",
+    "bytes": 4411936,
+    "configuration": "config-1",
+    "named_configuration": "PASS",
+    "payloads": {
+      "fdt": {
+        "bytes": 38501,
+        "name": "fdt-1",
+        "sha256": "2d3acca68bd4697f0771eee020dd265e3f2d21a55e527066968aa6584b1640df"
+      },
+      "kernel": {
+        "bytes": 4372027,
+        "name": "kernel-1",
+        "sha256": "c8b9f8a997330b1b2968f0cb9274a586dc90ff679bbf8491fe15922e9cfcc36f"
+      }
+    },
+    "persistent_boot": "NOT_TESTED",
+    "sha256": "6ff6b50dea85c09429ed2d2d956a2837f187e6c1a6c98c43306b8b2b566d0c6b"
+  },
+  "ubi_sha256": "cb020bdee7aab882583c9be2fbdb3aa9b37d9bb26fa33cbab45240a98dc167a7",
+  "ubi_bytes": 17563648,
+  "filesystem_sha256": "18803407846bbbf0da7a86612d54d2bb11fc362820f1271d56d7e7a88d18f85b",
+  "public_keys_sha256": {
+    "openwrt-snapshots.pem": "ec0b8a34856a67c124dcc3bfc6717b4c0b7e60c237028f26b5daf0eb489f4bae",
+    "public-key.pem": "01ad84805fced34a130b9530a3ba235c61d170cc18c6d78771a22a4674d83158"
+  },
+  "firmware_source_commit": "cc0268770844e6332a4c755153380c2ba1ca404f",
+  "release_tag": "v1.0.1",
+  "firmware_revision": "spnm60du-1.0.1-640631455819",
+  "openwrt_source_tree": "640631455819f77e03159417d7bc007a594625cd",
+  "kernel": "6.18.66",
+  "kernel_abi": "4b249e7e0537a469b92ab2db872bdcb1",
+  "apk_kernel_pin": "kernel=6.18.66~4b249e7e0537a469b92ab2db872bdcb1-r1",
+  "source_date_epoch": 1797724800,
+  "architecture": "aarch64_cortex-a53",
+  "target": "qualcommbe/ipq53xx",
+  "repositories": [
+    "https://downloads.openwrt.org/snapshots/packages/aarch64_cortex-a53/base/packages.adb",
+    "https://downloads.openwrt.org/snapshots/packages/aarch64_cortex-a53/packages/packages.adb",
+    "https://downloads.openwrt.org/snapshots/packages/aarch64_cortex-a53/luci/packages.adb",
+    "https://downloads.openwrt.org/snapshots/packages/aarch64_cortex-a53/routing/packages.adb",
+    "https://downloads.openwrt.org/snapshots/packages/aarch64_cortex-a53/telephony/packages.adb",
+    "https://downloads.openwrt.org/snapshots/packages/aarch64_cortex-a53/video/packages.adb",
+    "https://downloads.openwrt.org/snapshots/targets/qualcommax/ipq50xx/packages/packages.adb",
+    "https://dunlabx.github.io/openwrt-spnm60-kmods/kmods/6.18.66-1-4b249e7e0537a469b92ab2db872bdcb1/packages.adb"
+  ],
+  "installed_packages": 148,
+  "optional_packages": 182,
+  "radio_source": "https://github.com/dunlabx/openwrt-spnm60/releases/download/v1.0.0/openwrt-spnm60du-1.0.0-sysupgrade.bin",
+  "radio_source_sha256": "894ea738ee512bd7730a972cc3577e70679aa87fdc4e6aaed74fca061744c882",
+  "radio_sha256": {
+    "IPQ5332/hw1.0/board.bin": "f897e53a0f102114b32f6721df61675eb1a352d85aded9d40748b112cb6733cd",
+    "IPQ5332/hw1.0/iu_fw.b00": "e173250a86bc0190f350f418405cd60340f3da1333ec6317daaeac990adc4fdc",
+    "IPQ5332/hw1.0/iu_fw.b01": "b707241545a346265aab1ffb32ff64b55bf8f8dc1b56a46ef33ce3d15db11d33",
+    "IPQ5332/hw1.0/iu_fw.b02": "e576de0eabea8f8a6d53270d1f3442417f97597a7a709d651b0f83960cb33d84",
+    "IPQ5332/hw1.0/iu_fw.mdt": "17fac6b98411f2f46508bef2a5c3e8814700ba48f6d21ccbeb0f18e002151c59",
+    "IPQ5332/hw1.0/q6_fw0.b00": "bfd7baf47604af5ebfdd81ae37a67636248d81f0822f6ed8177993e78b23bddd",
+    "IPQ5332/hw1.0/q6_fw0.b01": "03704f2ef94aa1afbaa56fd0c4945a91029689781f8fb45947e5155ef834694c",
+    "IPQ5332/hw1.0/q6_fw0.b02": "f5621b4ee85a9048d7009c83816c11c626fe65636a67424748b1664778c272c8",
+    "IPQ5332/hw1.0/q6_fw0.b03": "30bf795baaa052e6a607b33a7b0fc578e532d8fd44dc253afd3f76438abb9d9b",
+    "IPQ5332/hw1.0/q6_fw0.b04": "0fd78f829956a18e42242c0af81bf1cd925d26d372512f7fe31221957c316bef",
+    "IPQ5332/hw1.0/q6_fw0.b05": "3f681723d689d232f6b9c4a174cdc87a3349388276aede0ef562b04fc7ddc19d",
+    "IPQ5332/hw1.0/q6_fw0.b06": "343f2a63b5ab0afd49b082ed092f595b8b0d93c1775ed7d02cd3fd58bc1fe763",
+    "IPQ5332/hw1.0/q6_fw0.b07": "a958f162026d8fc880fe3064e21991c17a3e72dfb850ec885df10caef442c410",
+    "IPQ5332/hw1.0/q6_fw0.b08": "aa96e8e8dedd4f88169f1c435b4ff041d7d9d0dbd4bbf92650a64df4b722a098",
+    "IPQ5332/hw1.0/q6_fw0.b09": "127e56084a4ac9946a220f28a3f6483dc823d68d88dd6810f6c8d4ea8a1faffb",
+    "IPQ5332/hw1.0/q6_fw0.b11": "10172e93b098d54af33fb05f9eb14230b50772d0db820b9cd5d772577aa8ce4f",
+    "IPQ5332/hw1.0/q6_fw0.mdt": "ab084e541c9dac98415f7d94a82b506cf2da476af90baff5e6e86e5bd586ff75",
+    "IPQ5332/hw1.0/q6_fw1.b00": "8f06110ceeb9310b635282a1617b2dde763bf9d16b0abff158e16fac21cfb3f6",
+    "IPQ5332/hw1.0/q6_fw1.b01": "b707241545a346265aab1ffb32ff64b55bf8f8dc1b56a46ef33ce3d15db11d33",
+    "IPQ5332/hw1.0/q6_fw1.b02": "5c8500d3116a6b8068adad6fc5f264951c2552d159e50bae856f210780af95c8",
+    "IPQ5332/hw1.0/q6_fw1.mdt": "3680929a8177ed62171de5c7fe551983b85b5c4f89486ca886652ae278a12fd7",
+    "IPQ5332/hw1.0/q6_fw2.b00": "fc85a29340576c7277d17460c0eb26a6bf76b8e55c6ed296f31c69de79eeb505",
+    "IPQ5332/hw1.0/q6_fw2.b01": "b707241545a346265aab1ffb32ff64b55bf8f8dc1b56a46ef33ce3d15db11d33",
+    "IPQ5332/hw1.0/q6_fw2.b02": "f4aaf227b56fda6a92b1103b22965bae72c7ae7fb6037305b2daec48609fd7d0",
+    "IPQ5332/hw1.0/q6_fw2.mdt": "42335e5659a759e4e44de69e3ae097685c37c37fca18acc0da865f8a08969bff",
+    "IPQ5332/hw1.0/regdb.bin": "915cb06a5720eaa10ae549a81ea72f487012da42212bcfbf0d585bc951730d20",
+    "QCN6432/hw1.0/board.bin": "d742f9caff194cf07320b1879405de01aa42faf6ccbe88f843a18384e545a746",
+    "QCN6432/hw1.0/iu_fw.b00": "5a176265205a7dfc6050ba8a50a7af20065aa0fff867c0cbb2d60df2edb06025",
+    "QCN6432/hw1.0/iu_fw.b01": "b707241545a346265aab1ffb32ff64b55bf8f8dc1b56a46ef33ce3d15db11d33",
+    "QCN6432/hw1.0/iu_fw.b02": "e8ca1911b91944c843919128d10d2cf06f8a6edc58ab2cbdc7a0e65f12b81126",
+    "QCN6432/hw1.0/iu_fw.mdt": "eb53499fb84ed2dbb06ceacdcc1fa62e81315e5bf1b76dc52e9115aeb023cbe8",
+    "QCN6432/hw1.0/regdb.bin": "915cb06a5720eaa10ae549a81ea72f487012da42212bcfbf0d585bc951730d20"
+  },
+  "lan": "192.168.1.1/24",
+  "hardware_acceptance": "pending",
+  "artifacts": {
+    "Module.symvers": {
+      "bytes": 645480,
+      "sha256": "fa1b582f0b14c457efca8f325b0d4c9a783b35d1b6efe9b07a508a3d990606ca"
+    },
+    "SOURCES.md": {
+      "bytes": 5608,
+      "sha256": "03385ef175feef02c7cfc14cdcbccfaeb943fe666bd909c12c7216da68e22926"
+    },
+    "kernel.abi": {
+      "bytes": 33,
+      "sha256": "b39314100abfd6e46710091372ff42fdceed493e5ae7b4f0cfc7897ad116e674"
+    },
+    "kernel.config": {
+      "bytes": 165894,
+      "sha256": "cf1255faed9ffac7b81bad0378f412c13d8794e73bd4d11c3b7fd78077c0d9ec"
+    },
+    "kernel.config.set": {
+      "bytes": 311283,
+      "sha256": "718ea7d2d80097a2b9f5626803c5f3c1d5cb6ab7554575a1aac1dc7efda27604"
+    },
+    "openwrt-spnm60du-1.0.1-factory.img": {
+      "bytes": 17564367,
+      "sha256": "3667db7454a6fdb15148d15f11f72d22f4473584c559632d0eb06f659eb80643"
+    },
+    "openwrt-spnm60du-1.0.1-sysupgrade.bin": {
+      "bytes": 21985618,
+      "sha256": "1aefdef7c6b8c79ebec244c33d9f8bd5ca499e28602a6cab830aa220570119c2"
+    },
+    "openwrt.config": {
+      "bytes": 308525,
+      "sha256": "1a8d7daf279dbf97b6a2d902847a8f4dbbce786982b1efcde28230083edde94c"
+    },
+    "package.manifest": {
+      "bytes": 4686,
+      "sha256": "39de9c9f4fb9001ff8f636864fa18f6b711eb62c0fabb0dbf5e44b874ffa9ffc"
+    }
+  }
+}

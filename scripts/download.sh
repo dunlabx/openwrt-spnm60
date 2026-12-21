@@ -11,10 +11,9 @@ fetch() {
     printf '%s  %s\n' "$digest" "$file" | sha256sum -c -
 }
 
-base=https://github.com/dunlabx/openwrt-spnm60
 modules=https://github.com/dunlabx/openwrt-spnm60-kmods
 fetch /tmp/sources.tar 3b1ebb79bdf5b7db3dca9514849d75be335747c7ac622292a47d6084c4275629 \
-    "$base/releases/download/v1.0.0/source-inputs-1.0.0.tar"
+    "$modules/releases/download/m32.165-sources/firmware-inputs-3b1ebb79bdf5.tar"
 tar -xf /tmp/sources.tar -C /out/downloads --strip-components=1 dl/
 rm /tmp/sources.tar
 fetch dl/linux-6.18.66.tar.xz ec20b4abccab56c0656ae93aa869d650b3436edb6a88cf557b66fb44911811a9 \
