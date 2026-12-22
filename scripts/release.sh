@@ -12,7 +12,6 @@ test -z "${PYTHONOPTIMIZE:-}"
 python3 "$src/scripts/source-check.py"
 bash "$src/scripts/prepare.sh"
 cd /build/openwrt
-python3 "$src/scripts/firmware.py" files
 bash "$src/scripts/download.sh"
 make -j"$jobs" V=s tools/install
 make -j"$jobs" V=s toolchain/install

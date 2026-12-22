@@ -75,21 +75,23 @@ supply the original build inputs for the older 12-package catalog.
 
 ## Radio firmware
 
-The [automatic extractor](scripts/firmware.py) verifies the full
-[1.0.1 Sysupgrade image](https://github.com/dunlabx/openwrt-spnm60/releases/download/v1.0.1/openwrt-spnm60du-1.0.1-sysupgrade.bin)
-against SHA-256 `1aefdef7c6b8c79ebec244c33d9f8bd5ca499e28602a6cab830aa220570119c2`
-before reading it. The repository provides relative filenames and checksums
-for [26 IPQ5332 files](firmware/ath12k/IPQ5332/SHA256SUMS) and
-[six QCN6432 files](firmware/ath12k/QCN6432/SHA256SUMS). The two lists must
-reproduce the [original manifest](config/radio.sha256) exactly. The builder
-verifies each file before staging it under `lib/firmware/ath12k/` and
-checks the complete set again in the finished filesystem.
+The checkout contains the [26 IPQ5332 files](firmware/ath12k/IPQ5332/SHA256SUMS)
+and [six QCN6432 files](firmware/ath12k/QCN6432/SHA256SUMS) used by v1.0.1.
+No existing firmware image is required. To check the files separately,
+run this command from the repository root on Linux.
 
-Distribution permission for these Qualcomm binaries covers complete images
-only. No separate redistribution grant has been established for the board
-files, regulatory databases or firmware segments. The build uses the
-unchanged files from the image and imports no per-device calibration,
-keys, kernel, modules or settings from it.
+```sh
+(cd firmware/ath12k && sha256sum -c ../../config/radio.sha256)
+```
+
+The [source check](scripts/source-check.py) verifies the pinned
+[manifest](config/radio.sha256), both chip inventories and each binary
+before downloading build inputs. The [build](scripts/build.sh) copies
+only the listed files into `lib/firmware/ath12k/` and checks them again.
+The [image verifier](scripts/verify.py) compares the shared root filesystem
+of both formats with the same manifest. New build records identify the
+repository path, manifest digest and individual hashes. Factory calibration
+remains on the device.
 
 ## Notices
 
@@ -99,6 +101,6 @@ LICENSES. Linux includes its license texts and syscall exception. Retain
 original copyright, attribution and license notices when redistributing.
 NSS-DP, NSS-PPE and SSDK declare dual BSD/GPL module licensing. Refer to
 the source headers for individual terms. The signed APK index and the
-firmware manifest identify the exact distributed packages. The original
-radio firmware is separately licensed for inclusion in the images. It is
-excluded from these source archives. Factory calibration stays on the device.
+firmware manifest identify the exact distributed packages. See the
+[Qualcomm radio firmware notices](firmware/ath12k/NOTICE.md) for the
+separately licensed binary files.

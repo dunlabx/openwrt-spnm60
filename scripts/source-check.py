@@ -4,7 +4,7 @@
 from pathlib import Path
 import re
 import subprocess
-from firmware import SOURCE, require, sha
+from firmware import RADIO_SOURCE, SOURCE, manifest, require, sha
 
 def git(*args):
     return subprocess.check_output(['git', '-c', f'safe.directory={SOURCE}', '-C', SOURCE,
@@ -13,7 +13,7 @@ def git(*args):
 require(not git('status', '--porcelain', '--untracked-files=no'), 'modified build inputs')
 allowed = set('''.dockerignore .gitattributes .gitignore Dockerfile LICENSE README.md SOURCES.md build.sh
 config/boot-ack.sha256 config/openwrt.tree config/radio.sha256 config/release-key.pem
-firmware/ath12k/IPQ5332/SHA256SUMS firmware/ath12k/QCN6432/SHA256SUMS
+firmware/ath12k/NOTICE.md firmware/ath12k/IPQ5332/SHA256SUMS firmware/ath12k/QCN6432/SHA256SUMS
 config/router.seed config/version files/etc/board.d/03_spnm60_lan files/etc/config/dhcp
 files/etc/config/ubihealthd files/etc/uci-defaults/98_spnm60_apk
 files/etc/uci-defaults/99_fix14_default_wifi files/lib/upgrade/keep.d/spnm60du-repositories
@@ -27,13 +27,19 @@ for version in ('v1.0.0', 'v1.0.1'):
 allowed.update('reproducibility/v1.0.1/' + name for name in
                ('Module.symvers', 'kernel.abi', 'kernel.config', 'kernel.config.set',
                 'openwrt.config'))
+radios = {str(RADIO_SOURCE / name): digest for name, digest in manifest().items()}
+allowed.update(radios)
 tracked = set(git('ls-files').splitlines())
 require(tracked == allowed, f'unreviewed release paths: {tracked ^ allowed}')
 for name in tracked:
     path = SOURCE / name
     require(path.is_file() and not path.is_symlink(), name)
     data = path.read_bytes()
-    require(b'\0' not in data and not re.search(
+    if name in radios:
+        require(sha(data) == radios[name], f'radio SHA-256 mismatch: {name}')
+    else:
+        require(b'\0' not in data, name)
+    require(not re.search(
         rb'-----BEGIN [^\n]*PRIV[A]TE KEY|/Use[r]s/[^/]+/|github_pat_\w{10,}|gh[pousr]_\w{20,}',
         data), name)
 for area in ('files', 'scripts', 'config', 'patches', 'firmware', 'reproducibility'):
@@ -44,11 +50,10 @@ for area in ('files', 'scripts', 'config', 'patches', 'firmware', 'reproducibili
 for name, digest in {
     'config/router.seed': '9b709e3adfea46708a7cabc104cb2f47a546513a1d8423ccc3ea1d9089385aa4',
     'config/boot-ack.sha256': 'ed9d9da954154384771414fe6bd70af534918bdb9bd4a8f9cb9d2a00bfb38fba',
-    'config/radio.sha256': '471beae0030a6130741a4a98ff40f055efb617970348bad3e94e13db53fee2f0',
     'config/release-key.pem': '01ad84805fced34a130b9530a3ba235c61d170cc18c6d78771a22a4674d83158',
     'patches/spnm60du.patch': '86a0578d7cbd8129f7e2166f590d3f731fc5a7831f7434de23e59ae9bb4a4c92',
 }.items():
     require(sha((SOURCE / name).read_bytes()) == digest, name)
 require(re.fullmatch(r'\d+\.\d+\.\d+', (SOURCE / 'config/version').read_text().strip()),
         'invalid version')
-print('Reviewed board source', git('rev-parse', 'HEAD'))
+print('Reviewed board source', git('rev-parse', 'HEAD'), 'and verified', len(radios), 'radio files')

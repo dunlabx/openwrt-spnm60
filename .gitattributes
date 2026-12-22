@@ -5,3 +5,5 @@
 # Keep archived release records byte-identical, including Kbuild's final tabs.
 reproducibility/** -text
 reproducibility/*/Module.symvers -whitespace
+# Firmware is signed or hashed upstream. Preserve every byte on all platforms.
+firmware/ath12k/*/hw1.0/* binary

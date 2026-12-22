@@ -13,6 +13,10 @@ sha256sum -c "$src/config/boot-ack.sha256"
 cp "$src/config/router.seed" .config
 mkdir -p files
 cp -a "$src"/files/. files/
+# Stage only the pinned radio files. Keep notices and checksum lists in Git.
+while read -r _ name; do
+    install -Dm644 "$src/firmware/ath12k/$name" "files/lib/firmware/ath12k/$name"
+done < "$src/config/radio.sha256"
 (cd files/lib/firmware/ath12k && sha256sum -c "$src/config/radio.sha256")
 version=$(cat "$src/config/version")
 printf '%s\n' "spnm60du-$version-$(cut -c1-12 "$src/config/openwrt.tree")" > version

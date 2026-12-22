@@ -9,7 +9,7 @@ import subprocess
 import tarfile
 import tempfile
 
-from firmware import DIGEST, RADIOS, SOURCE, URL, manifest, require, rootfs, sha
+from firmware import RADIO_MANIFEST, RADIO_SOURCE, RADIOS, SOURCE, manifest, require, sha
 
 OUT = Path('/out')
 RELEASE = OUT / 'release'
@@ -24,10 +24,38 @@ FEEDS = [f'https://downloads.openwrt.org/snapshots/packages/{ARCH}/{name}/packag
     'https://downloads.openwrt.org/snapshots/targets/qualcommax/ipq50xx/packages/packages.adb',
     f'https://dunlabx.github.io/openwrt-spnm60-kmods/kmods/6.18.66-1-{ABI}/packages.adb']
 PREFIX = 'sysupgrade-linksys,spnm60du/'
+PEB = 128 * 1024
 
 
 def run(*args):
     return subprocess.check_output(args, text=True).strip()
+
+
+def rootfs(ubi):
+    """Read the dynamic ubi_rootfs volume using this board's 2 KiB page geometry."""
+    require(0 < len(ubi) <= 162 * 1024**2 and len(ubi) % PEB == 0, 'UBI size')
+    blocks = {}
+    for start in range(0, len(ubi), PEB):
+        block = ubi[start:start + PEB]
+        vid = block[2048:2112]
+        require(block[:4] == b'UBI#' and vid[:4] == b'UBI!', 'UBI header')
+        key = (int.from_bytes(vid[8:12], 'big'), int.from_bytes(vid[12:16], 'big'))
+        require(key not in blocks, 'duplicate erase block')
+        blocks[key] = (vid[5], block[4096:])
+    tables = [blocks[0x7fffefff, n][1][:128 * 172] for n in (0, 1)]
+    require(tables[0] == tables[1], 'volume table mismatch')
+    for vol in range(128):
+        record = tables[0][vol * 172:(vol + 1) * 172]
+        if record[16:16 + int.from_bytes(record[14:16], 'big')] == b'ubi_rootfs':
+            count = int.from_bytes(record[:4], 'big')
+            require(0 < count <= len(blocks) and
+                    sum(k[0] == vol for k in blocks) == count, 'root volume size')
+            require(all(blocks[vol, i][0] == 1 for i in range(count)), 'volume type')
+            data = b''.join(blocks[vol, i][1] for i in range(count))
+            size = int.from_bytes(data[40:48], 'little')
+            require(data[:4] == b'hsqs' and 96 <= size <= len(data), 'SquashFS bounds')
+            return data[:size]
+    raise ValueError('missing ubi_rootfs')
 
 
 def defaults(root):
@@ -158,7 +186,8 @@ if __name__ == '__main__':
                   source_date_epoch=int(os.environ['SOURCE_DATE_EPOCH']),
                   architecture=ARCH, target='qualcommbe/ipq53xx', repositories=FEEDS,
                   installed_packages=len(installed), optional_packages=len(optional),
-                  radio_source=URL, radio_source_sha256=DIGEST, radio_sha256=manifest(),
+                  radio_source=str(RADIO_SOURCE), radio_manifest_sha256=sha(RADIO_MANIFEST.read_bytes()),
+                  radio_sha256=manifest(),
                   lan='192.168.1.1/24', hardware_acceptance='pending',
                   artifacts={p.name: dict(bytes=p.stat().st_size, sha256=sha(p.read_bytes()))
                              for p in sorted(RELEASE.iterdir()) if p.is_file()

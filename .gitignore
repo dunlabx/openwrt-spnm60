@@ -14,3 +14,7 @@ __pycache__/
 private-key*
 *.key
 *.log
+!/firmware/ath12k/IPQ5332/hw1.0/board.bin
+!/firmware/ath12k/IPQ5332/hw1.0/regdb.bin
+!/firmware/ath12k/QCN6432/hw1.0/board.bin
+!/firmware/ath12k/QCN6432/hw1.0/regdb.bin

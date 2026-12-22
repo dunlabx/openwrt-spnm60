@@ -171,33 +171,26 @@ cd openwrt-spnm60
 ./build.sh
 ```
 
-Find the Factory and Sysupgrade images in **`out/release/`**. The
-[launcher](build.sh) builds the [Docker environment](Dockerfile), runs
-12 jobs on a fresh case-sensitive volume and removes that volume when the
-container exits. Move any existing `out/` directory before building again.
+The [build](build.sh) produces **Factory** and **Sysupgrade** images,
+`SHA256SUMS` and build records in **`out/release/`**. Move an existing
+`out/` directory before rebuilding.
 
-For a pinned rebuild use the **build commit linked in the
-[release notes](https://github.com/dunlabx/openwrt-spnm60/releases/tag/v1.0.1)**.
-The original tag records the firmware as shipped. Its download scripts
-refer to retired assets. Use a Git clone for the source checks.
+The clone includes [all 32 radio files](firmware/ath12k/NOTICE.md).
+The build checks their [SHA-256 digests](config/radio.sha256) before
+compilation and again in the finished images. It never downloads a
+previous firmware image. Factory calibration stays on each device.
 
-The [release script](scripts/release.sh) checks the source inventory,
-fetches pinned OpenWrt and feed revisions, applies the board patch and
-verifies the resulting Git tree and all nine boot acknowledgement inputs.
-It [downloads source archives](scripts/download.sh) and automatically
-[extracts the radio firmware](scripts/firmware.py) from the published
-1.0.1 Sysupgrade image. It verifies the complete image before parsing it,
-then checks [all 32 files](config/radio.sha256). No private files or manual
-downloads are required. Factory calibration stays on each device.
+Docker uses a fresh case-sensitive volume with 12 build jobs and removes
+the volume on exit. The [release script](scripts/release.sh) fetches
+[pinned sources](SOURCES.md), builds the toolchain, kernel, packages and
+images, then verifies the kernel ABI, boot inputs, image contents and
+network defaults. Local APK signing keys and build timestamps can cause
+byte differences between builds.
 
-The build compiles host tools, the cross compiler, Linux, drivers, userspace
-and optional packages. It checks module dependencies, the actual kernel ABI,
-both image envelopes, the boot FIT and DTB, the shared UBI payload, radio
-contents, keys and default and restored settings. Files under `out/release/`
-include both images, `SHA256SUMS`, `BUILD_MANIFEST.json`, the package manifest,
-resolved configurations, symbol versions, ABI and source references.
-The OpenWrt base identifies as SNAPSHOT. This board revision is
-`spnm60du-1.0.1-640631455819`.
+For the exact maintained v1.0.1 build instructions, use the commit linked
+in the [release notes](https://github.com/dunlabx/openwrt-spnm60/releases/tag/v1.0.1).
+The original firmware tag predates the bundled radio files. Use a Git
+clone so the build can verify the source tree.
 
 Run the separate [online release check](scripts/test-packages.py) with the
 same checkout and output. This contacts the live package indexes. It uses
@@ -216,15 +209,13 @@ the published project and snapshot keys. Keep the local output private.
 Only distribute reviewed images and corresponding sources. A changed ABI
 requires a separately signed, verified feed at its new URL. Preserve older
 feeds and their sources. See the [module publisher](https://github.com/dunlabx/openwrt-spnm60-kmods#readme).
-The build needs external servers. Fresh keys and upstream host tools can
-produce byte differences between builds.
 
 ## Licensing
 
 [GPL-2.0](LICENSE) applies to the board integration unless a file states
 otherwise. Preserve the upstream OpenWrt, Linux and Qualcomm notices,
 individual licenses, exceptions and dual-license terms in the source tree.
-Radio firmware has separate licensing and is excluded from the source tree.
+The included [Qualcomm radio files](firmware/ath12k/NOTICE.md) have separate terms.
 [Build inputs and attribution](SOURCES.md) identify the release sources.
 
 ## Support
