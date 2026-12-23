@@ -64,6 +64,9 @@ def defaults(root):
                    'export PATH=/usr/sbin:/usr/bin:/sbin:/bin\n' + '\n'.join(args))
 
     (root / 'dev/null').touch()
+    require('9.2' in shell('/usr/bin/nano --version'), 'nano executable')
+    require('dfs_restore=1' in (root / 'usr/share/hostap/hostapd.uc').read_text(),
+            'hostapd DFS configuration')
     (root / 'tmp/sysinfo').mkdir(parents=True)
     (root / 'tmp/sysinfo/board_name').write_text('linksys,spnm60du-qsdk\n')
     (root / 'tmp/lock').mkdir()
@@ -176,9 +179,9 @@ if __name__ == '__main__':
     packages = (RELEASE / 'package.manifest').read_text().splitlines()
     optional = json.loads((OUT / 'packages.json').read_text())
     installed = {s.split(' - ')[0] for s in packages}
-    require(len(installed) == 148 and len(optional) == 182 and not installed.intersection(optional)
+    require(len(installed) == 151 and len(optional) == 182 and not installed.intersection(optional)
             and {'kmod-ath12k-native', 'kmod-qca-ssdk', 'kmod-qca-nss-dp', 'kmod-qca-nss-ppe',
-                 'luci-app-package-manager', 'spnm60du-boot-ack'} <= installed, 'base packages')
+                 'luci-app-package-manager', 'spnm60du-boot-ack', 'nano', 'libncurses6', 'terminfo'} <= installed, 'base packages')
     result.update(firmware_source_commit=run('git', '-c', f'safe.directory={SOURCE}', '-C',
                                              SOURCE, 'rev-parse', 'HEAD'),
                   release_tag='v' + VERSION, firmware_revision=REV, openwrt_source_tree=TREE,

@@ -9,6 +9,9 @@ for key, value in seed.items():
     if key.startswith('CONFIG_PACKAGE_kmod-') or 'DEVICE_linksys' in key:
         if actual.get(key) != value:
             sys.exit(f'{key}: expected {value}, got {actual.get(key)}')
+for package in ('nano', 'libncurses', 'terminfo'):
+    if actual.get('CONFIG_PACKAGE_' + package) != 'y':
+        sys.exit(f'Missing {package}')
 for package in ('tcpdump','spnm60du-boot-ack-observer','kmod-ath12k','kmod-mac80211',
                 'kmod-cfg80211','kmod-qca8k','kmod-qcom-ppe','kmod-bluetooth'):
     if 'CONFIG_PACKAGE_' + package in actual:

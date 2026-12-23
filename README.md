@@ -11,6 +11,12 @@ official OpenWrt release builds.
 [Package catalog](https://dunlabx.github.io/openwrt-spnm60-kmods/) ·
 [Module sources](https://github.com/dunlabx/openwrt-spnm60-kmods/tree/2958d4e11b225618892492b815fce2dd63edcd00/sources/1.0.0-rc1)
 
+**This branch builds a 1.0.2 test image.** It includes the 5 GHz width
+handoff, DFS return for fixed US 160 MHz profiles, improved WCSS fault
+reporting, a disabled one-shot recovery experiment and GNU nano 9.2.
+See the [source notes](SOURCES.md) for scope and limitations. Hardware
+validation is pending. The installation examples below refer to 1.0.1.
+
 **Version 1.0.1 is the current stable release.** The owner confirmed that
 preliminary hardware testing passed and accepted the firmware for daily use.
 Extended testing is ongoing. The installation method and individual feature

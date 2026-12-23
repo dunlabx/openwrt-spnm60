@@ -2,7 +2,22 @@
 
 The [hostapd delta](patches/dfs-return.patch) applies after the 1.0.1 board
 patch. [Preparation](scripts/prepare.sh) checks the [combined tree](config/openwrt.tree).
-This branch contains source and offline tests only. To test in the ARM64
+The [WCSS changes](patches/wcss-recovery.patch) add board-specific SMEM
+fault reporting and an experimental coordinated reset after a root crash.
+It defaults to off. The built-in MPD parameter `spnm60_recover_once` arms
+one attempt for a supervised lab session. Only open, registered single-radio
+groups with known child ownership qualify. The trial preserves delegated
+boot, waits for new service and firmware readiness and checks MAC restart
+completion. A failed transaction can leave radios offline. No production
+reliability or prevention of the initiating firmware fault is claimed.
+Regulatory checks still apply. A saved 80 MHz profile stays at 80 MHz.
+
+The build includes GNU nano 9.2 from the pinned packages feed together
+with libncurses6 and terminfo. The source archive is verified against the
+feed digest. The Linux version, module configuration and feed policy remain
+those of 1.0.1. Check the measured ABI and symbols after building.
+
+To test in the ARM64
 builder, run [test-dfs.sh](scripts/test-dfs.sh) with the patched hostapd source
 directory and the package's files/hostapd.uc as arguments. Provide ucode on
 PATH and the ucode and json-c include paths in CPPFLAGS.

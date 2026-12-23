@@ -23,6 +23,7 @@ clone_pinned openwrt openwrt d6f8e7b7bef8307011b7fb58e68370a4ac5e4663
 cd openwrt
 git apply --index --whitespace=nowarn "$src/patches/spnm60du.patch"
 git apply --index --whitespace=nowarn "$src/patches/dfs-return.patch"
+git apply --index --whitespace=nowarn "$src/patches/wcss-recovery.patch"
 git write-tree | cmp - "$src/config/openwrt.tree"
 sha256sum -c "$src/config/boot-ack.sha256"
 mv .git /build/openwrt-history

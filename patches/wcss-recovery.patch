@@ -1,0 +1,908 @@
+diff --git a/target/linux/qualcommbe/patches-6.18/0816-spnm60-wcss-root-reason.patch b/target/linux/qualcommbe/patches-6.18/0816-spnm60-wcss-root-reason.patch
+new file mode 100644
+index 0000000000000000000000000000000000000000..c4a7b0d58e45d7246813822af301c5843c9448b0
+--- /dev/null
++++ b/target/linux/qualcommbe/patches-6.18/0816-spnm60-wcss-root-reason.patch
+@@ -0,0 +1,120 @@
++Subject: [PATCH] remoteproc: select the WCSS SMEM peer for SPNM60DU root faults
++
++The IPQ5332 firmware uses the WCSS peer for item 421. Limit the change to
++root MPD fatal and watchdog reports on this board. Read only that item,
++bound the displayed reason and retain the kernel's crash reporting path.
++No change to reset sequencing, child ownership, interfaces or headers.
++Report the reason when available. Recovery policy is separate.
++
++Reference: https://lists.openwall.net/linux-kernel/2024/08/20/539
++
++--- a/drivers/remoteproc/qcom_q6v5.c
+++++ b/drivers/remoteproc/qcom_q6v5.c
++@@ -10,8 +10,9 @@
++ #include <linux/platform_device.h>
++ #include <linux/interconnect.h>
++ #include <linux/interrupt.h>
++ #include <linux/module.h>
+++#include <linux/of.h>
++ #include <linux/soc/qcom/qcom_aoss.h>
++ #include <linux/soc/qcom/smem.h>
++ #include <linux/soc/qcom/smem_state.h>
++ #include <linux/remoteproc.h>
++@@ -87,25 +88,69 @@
++ 	return !q6v5->handover_issued;
++ }
++ EXPORT_SYMBOL_GPL(qcom_q6v5_unprepare);
++ 
+++/*
+++ * The IPQ5332 WCSS firmware stores the root failure reason in SMEM
+++ * host 1 (the WCSS peer), item 421. HOST_ANY selects the global area,
+++ * it does not search the per-host partitions. Keep other users untouched.
+++ */
+++static void q6v5_log_crash_reason(struct qcom_q6v5 *q6v5, const char *event)
+++{
+++	bool wcss = q6v5->crash_reason == 421 &&
+++		    of_device_is_compatible(q6v5->dev->of_node, "qcom,ipq5332-q6-mpd") &&
+++		    of_machine_is_compatible("linksys,spnm60du");
+++	unsigned int host = wcss ? 1 : QCOM_SMEM_HOST_ANY;
+++	size_t len = 0;
+++	const char *msg;
+++
+++	msg = qcom_smem_get(host, q6v5->crash_reason, &len);
+++	if (wcss) {
+++		/* Only the first line, bounded by the reported item size. */
+++		char reason[161];
+++		size_t i;
+++
+++		if (IS_ERR(msg)) {
+++			dev_err(q6v5->dev, "%s without message (SMEM lookup %ld)\n",
+++				event, PTR_ERR(msg));
+++			return;
+++		}
+++		if (!len || !msg[0]) {
+++			dev_err(q6v5->dev, "%s without message (SMEM %s)\n",
+++				event, len ? "empty value" : "zero length");
+++			return;
+++		}
+++
+++		for (i = 0; i < len && i < sizeof(reason) - 1; i++) {
+++			unsigned char c = READ_ONCE(msg[i]);
+++
+++			if (!c || c == '\n' || c == '\r')
+++				break;
+++			reason[i] = c >= 0x20 && c < 0x7f ? c : '?';
+++		}
+++		reason[i] = '\0';
+++		if (i)
+++			dev_err(q6v5->dev, "%s received: %s\n", event, reason);
+++		else
+++			dev_err(q6v5->dev, "%s without message (SMEM blank line)\n", event);
+++	} else if (!IS_ERR(msg) && len && msg[0]) {
+++		dev_err(q6v5->dev, "%s received: %s\n", event, msg);
+++	} else {
+++		dev_err(q6v5->dev, "%s without message\n", event);
+++	}
+++}
+++
++ static irqreturn_t q6v5_wdog_interrupt(int irq, void *data)
++ {
++ 	struct qcom_q6v5 *q6v5 = data;
++-	size_t len;
++-	char *msg;
++ 
++ 	/* Sometimes the stop triggers a watchdog rather than a stop-ack */
++ 	if (!q6v5->running) {
++ 		complete(&q6v5->stop_done);
++ 		return IRQ_HANDLED;
++ 	}
++ 
++-	msg = qcom_smem_get(QCOM_SMEM_HOST_ANY, q6v5->crash_reason, &len);
++-	if (!IS_ERR(msg) && len > 0 && msg[0])
++-		dev_err(q6v5->dev, "watchdog received: %s\n", msg);
++-	else
++-		dev_err(q6v5->dev, "watchdog without message\n");
+++	q6v5_log_crash_reason(q6v5, "watchdog");
++ 
++ 	q6v5->running = false;
++ 	rproc_report_crash(q6v5->rproc, RPROC_WATCHDOG);
++ 
++@@ -114,19 +159,13 @@
++ 
++ irqreturn_t q6v5_fatal_interrupt(int irq, void *data)
++ {
++ 	struct qcom_q6v5 *q6v5 = data;
++-	size_t len;
++-	char *msg;
++ 
++ 	if (!q6v5->running)
++ 		return IRQ_HANDLED;
++ 
++-	msg = qcom_smem_get(QCOM_SMEM_HOST_ANY, q6v5->crash_reason, &len);
++-	if (!IS_ERR(msg) && len > 0 && msg[0])
++-		dev_err(q6v5->dev, "fatal error received: %s\n", msg);
++-	else
++-		dev_err(q6v5->dev, "fatal error without message\n");
+++	q6v5_log_crash_reason(q6v5, "fatal error");
++ 
++ 	q6v5->running = false;
++ 	rproc_report_crash(q6v5->rproc, RPROC_FATAL_ERROR);
++ 
+diff --git a/target/linux/qualcommbe/patches-6.18/0873-spnm60-wcss-recovery.patch b/target/linux/qualcommbe/patches-6.18/0873-spnm60-wcss-recovery.patch
+new file mode 100644
+index 0000000000000000000000000000000000000000..b67a90522916e7de2b04d3b63b02bc6e99e07530
+--- /dev/null
++++ b/target/linux/qualcommbe/patches-6.18/0873-spnm60-wcss-recovery.patch
+@@ -0,0 +1,776 @@
++Subject: [PATCH] wifi: implement one-shot SPNM60DU WCSS recovery trial
++
++Default off. Only a root fatal event on explicitly armed SPNM60DU
++hardware can enter this path. Use the existing MPD child boot API,
++retain the parent references across native recovery and wait for a
++new QMI session on each active radio before restarting the MACs.
++
++--- a/drivers/remoteproc/remoteproc_core.c
+++++ b/drivers/remoteproc/remoteproc_core.c
++@@ -20,6 +20,7 @@
++ #include <linux/kernel.h>
++ #include <linux/module.h>
++ #include <linux/device.h>
+++#include <linux/soc/qcom/spnm60-wcss.h>
++ #include <linux/panic_notifier.h>
++ #include <linux/slab.h>
++ #include <linux/mutex.h>
++@@ -1919,8 +1920,14 @@
++ 
++ 	mutex_unlock(&rproc->lock);
++ 
++-	if (!rproc->recovery_disabled)
+++	if (!rproc->recovery_disabled) {
+++#if IS_BUILTIN(CONFIG_QCOM_Q6V5_MPD)
+++		/* Run before taking the parent lock. Child shutdown needs it. */
+++		if (spnm60_wcss_recover(rproc))
+++			goto out;
+++#endif
++ 		rproc_trigger_recovery(rproc);
+++	}
++ 
++ out:
++ 	pm_relax(rproc->dev.parent);
++--- a/drivers/remoteproc/qcom_common.c
+++++ b/drivers/remoteproc/qcom_common.c
++@@ -21,6 +21,7 @@
++ #include <linux/soc/qcom/smem.h>
++ 
++ #include "remoteproc_internal.h"
+++#include <linux/soc/qcom/spnm60-wcss.h>
++ #include "qcom_common.h"
++ 
++ #define to_glink_subdev(d) container_of(d, struct qcom_rproc_glink, subdev)
++@@ -420,6 +421,20 @@
++ }
++ EXPORT_SYMBOL_GPL(qcom_register_ssr_notifier);
++ 
+++#if IS_BUILTIN(CONFIG_QCOM_Q6V5_MPD)
+++int spnm60_wcss_claim(struct spnm60_participant *member)
+++{
+++	struct qcom_ssr_subsystem *info;
+++	int ret;
+++
+++	info = qcom_ssr_get_subsys(SPNM60_WCSS_CHAIN);
+++	if (IS_ERR(info))
+++		return PTR_ERR(info);
+++	ret = srcu_notifier_call_chain(&info->notifier_list, 0, member);
+++	return ret == NOTIFY_STOP && member->run ? 0 : -EBUSY;
+++}
+++#endif
+++
++ /**
++  * qcom_unregister_ssr_notifier() - unregister SSR notification handler
++  * @notify:	subsystem cookie returned from qcom_register_ssr_notifier
++--- a/drivers/remoteproc/qcom_q6v5_mpd.c
+++++ b/drivers/remoteproc/qcom_q6v5_mpd.c
++@@ -21,6 +21,7 @@
++ #include <linux/soc/qcom/mdt_loader.h>
++ #include <linux/soc/qcom/smem.h>
++ #include <linux/soc/qcom/smem_state.h>
+++#include <linux/soc/qcom/spnm60-wcss.h>
++ #include "qcom_common.h"
++ #include "qcom_q6v5.h"
++ 
++@@ -93,6 +94,8 @@
++ 	struct qcom_q6v5 q6;
++ 	bool root_booted;
++ 	bool abort_failed;
+++	struct task_struct *hold_task;
+++	struct task_struct *reload_task;
++ };
++ 
++ struct wcss_data {
++@@ -180,7 +183,7 @@
++ 	struct rproc *root = dev_get_drvdata(upd->dev->parent);
++ 	int ret;
++ 
++-	if (!upd->root_booted)
+++	if (!upd->root_booted || READ_ONCE(upd->hold_task) == current)
++ 		return 0;
++ 	ret = rproc_shutdown(root);
++ 	if (!ret)
++@@ -288,7 +291,8 @@
++ 	u32 pasid = (upd->pd_asid << 8) | UPD_SWID;
++ 	int ret;
++ 
++-	if (rproc->state != RPROC_CRASHED && upd->q6.stop_bit) {
+++	if (rproc->state != RPROC_CRASHED && upd->q6.stop_bit &&
+++	    READ_ONCE(upd->hold_task) != current) {
++ 		ret = qcom_q6v5_request_stop(&upd->q6, NULL);
++ 		if (ret) {
++ 			dev_err(upd->dev, "pd not stopped\n");
++@@ -503,12 +507,17 @@
++ 	int ret;
++ 	const struct firmware *iu_fw;
++ 
++-	if (upd->root_booted)
++-		return -EBUSY;
++-	ret = rproc_boot(rpd_rproc);
++-	if (ret)
++-		return ret;
++-	upd->root_booted = true;
+++	if (READ_ONCE(upd->reload_task) == current) {
+++		if (!upd->root_booted || rpd_rproc->state != RPROC_RUNNING)
+++			return -ENODEV;
+++	} else {
+++		if (upd->root_booted)
+++			return -EBUSY;
+++		ret = rproc_boot(rpd_rproc);
+++		if (ret)
+++			return ret;
+++		upd->root_booted = true;
+++	}
++ 
++ 	/* Optional interconnect/unit firmware declared by the userpd node
++ 	 * (downstream "iu_firmware" property). Loaded into the same region
++@@ -545,6 +554,163 @@
++ 	return ret;
++ }
++ 
+++/* Single crash opt-in for a wired lab session. No polling or forced
+++ * startup. Keep the standard remoteproc recovery on every other target.
+++ */
+++static bool spnm60_recover_once;
+++module_param_named(spnm60_recover_once, spnm60_recover_once, bool, 0600);
+++MODULE_PARM_DESC(spnm60_recover_once, "Coordinate one SPNM60DU root crash");
+++
+++static void spnm60_rearm_pd(struct userpd *upd)
+++{
+++	struct qcom_q6v5 *q6 = &upd->q6;
+++
+++	synchronize_irq(q6->spawn_irq);
+++	synchronize_irq(q6->ready_irq);
+++	synchronize_irq(q6->stop_irq);
+++	reinit_completion(&q6->spawn_done);
+++	reinit_completion(&q6->start_done);
+++	reinit_completion(&q6->stop_done);
+++}
+++
+++/* Only the current recovery task may retain or reuse the existing root
+++ * ownership. Normal MPD requests keep their original stop and boot paths.
+++ */
+++bool spnm60_wcss_recover(struct rproc *root)
+++{
+++	struct spnm60_participant radios[MAX_UPD] = {};
+++	struct q6_wcss *wcss = root->priv;
+++	struct userpd *pd;
+++	int i, ret, active = 0;
+++	bool started = false;
+++
+++	if (root->ops->stop != q6_wcss_stop ||
+++	    !READ_ONCE(spnm60_recover_once) ||
+++	    !of_machine_is_compatible("linksys,spnm60du") ||
+++	    !of_device_is_compatible(wcss->dev->of_node, "qcom,ipq5332-q6-mpd") ||
+++	    !device_trylock(wcss->dev))
+++		return false;
+++
+++	if (root->state != RPROC_CRASHED || root->deleting)
+++		goto out;
+++	WRITE_ONCE(spnm60_recover_once, false);
+++	for (i = 1; i < MAX_UPD; i++) {
+++		struct rproc *child;
+++
+++		pd = wcss->upd[i];
+++		if (!pd)
+++			continue;
+++		child = pd->q6.rproc;
+++		if (!atomic_read(&child->power) && !pd->root_booted &&
+++		    child->state == RPROC_OFFLINE)
+++			continue;
+++		radios[i].target = child;
+++		if (spnm60_wcss_claim(&radios[i]))
+++			goto out;
+++		if (atomic_read(&child->power) != 1 || !pd->root_booted ||
+++		    child->state != RPROC_RUNNING || child->deleting ||
+++		    pd->abort_failed || pd->hold_task || pd->reload_task)
+++			goto out;
+++		active++;
+++	}
+++	if (!active || active != atomic_read(&root->power))
+++		goto out;
+++
+++	/* No nested child calls while root->lock is held. No second recovery
+++	 * on failure after crossing this point.
+++	 */
+++	started = true;
+++	for (i = 1; i < MAX_UPD; i++) {
+++		if (!radios[i].run)
+++			continue;
+++		ret = radios[i].run(radios[i].data, SPNM60_DRAIN);
+++		if (ret)
+++			goto fail;
+++	}
+++	for (i = MAX_UPD - 1; i > 0; i--) {
+++		if (!radios[i].run)
+++			continue;
+++		pd = wcss->upd[i];
+++		if (root->state != RPROC_CRASHED || root->deleting) {
+++			ret = -EBUSY;
+++			goto fail;
+++		}
+++		WRITE_ONCE(pd->hold_task, current);
+++		ret = radios[i].run(radios[i].data, SPNM60_DOWN);
+++		WRITE_ONCE(pd->hold_task, NULL);
+++		if (ret || !pd->root_booted || pd->q6.rproc->state != RPROC_OFFLINE ||
+++		    atomic_read(&pd->q6.rproc->power)) {
+++			ret = ret ?: -EIO;
+++			goto fail;
+++		}
+++		WRITE_ONCE(pd->q6.running, false);
+++	}
+++	ret = rproc_trigger_recovery(root);
+++	if (ret || root->state != RPROC_RUNNING || !READ_ONCE(wcss->q6.running) ||
+++	    root->deleting || atomic_read(&root->power) != active) {
+++		ret = ret ?: -EIO;
+++		goto fail;
+++	}
+++	for (i = 1; i < MAX_UPD; i++) {
+++		if (!radios[i].run)
+++			continue;
+++		pd = wcss->upd[i];
+++		spnm60_rearm_pd(pd);
+++		ret = radios[i].run(radios[i].data, SPNM60_ARM);
+++		if (ret || !READ_ONCE(wcss->q6.running)) {
+++			ret = ret ?: -EIO;
+++			goto fail;
+++		}
+++		WRITE_ONCE(pd->reload_task, current);
+++		ret = radios[i].run(radios[i].data, SPNM60_UP);
+++		WRITE_ONCE(pd->reload_task, NULL);
+++		if (ret || pd->q6.rproc->state != RPROC_RUNNING ||
+++		    !READ_ONCE(pd->q6.running) || !pd->root_booted ||
+++		    atomic_read(&pd->q6.rproc->power) != 1) {
+++			ret = ret ?: -EIO;
+++			goto fail;
+++		}
+++	}
+++	for (int phase = SPNM60_READY; phase <= SPNM60_DONE; phase++) {
+++		for (i = 1; i < MAX_UPD; i++) {
+++			if (!radios[i].run)
+++				continue;
+++			ret = radios[i].run(radios[i].data, phase);
+++			if (ret || !READ_ONCE(wcss->q6.running) ||
+++			    !READ_ONCE(wcss->upd[i]->q6.running)) {
+++				ret = ret ?: -EIO;
+++				goto fail;
+++			}
+++		}
+++	}
+++	dev_info(wcss->dev, "coordinated recovery completed for %d radios\n", active);
+++	goto out;
+++
+++fail:
+++	dev_err(wcss->dev, "coordinated recovery stopped: %d\n", ret);
+++	for (i = 1; i < MAX_UPD; i++) {
+++		if (!radios[i].run)
+++			continue;
+++		radios[i].run(radios[i].data, SPNM60_ABORT);
+++		pd = wcss->upd[i];
+++		/* Release only after a confirmed stop and healthy parent. */
+++		if (root->state == RPROC_RUNNING && READ_ONCE(wcss->q6.running) &&
+++		    !pd->abort_failed && pd->q6.rproc->state == RPROC_OFFLINE &&
+++		    !atomic_read(&pd->q6.rproc->power) && pd->root_booted)
+++			wcss_pd_put_root(pd);
+++	}
+++out:
+++	for (i = MAX_UPD - 1; i > 0; i--) {
+++		if (!radios[i].run)
+++			continue;
+++		device_unlock(radios[i].dev);
+++		put_device(radios[i].dev);
+++		module_put(radios[i].owner);
+++	}
+++	device_unlock(wcss->dev);
+++	return started;
+++}
+++
++ static unsigned long q6_wcss_panic(struct rproc *rproc)
++ {
++ 	struct q6_wcss *wcss = rproc->priv;
++--- /dev/null
+++++ b/include/linux/soc/qcom/spnm60-wcss.h
++@@ -0,0 +1,26 @@
+++/* SPDX-License-Identifier: GPL-2.0-only */
+++#ifndef _SPNM60_WCSS_H
+++#define _SPNM60_WCSS_H
+++
+++struct rproc;
+++struct device;
+++struct module;
+++
+++/* Private to the IPQ5332 MPD owner and the delegated AHB driver. */
+++#define SPNM60_WCSS_CHAIN "spnm60-wcss-recovery"
+++enum spnm60_phase {
+++	SPNM60_DRAIN, SPNM60_DOWN, SPNM60_ARM, SPNM60_UP,
+++	SPNM60_READY, SPNM60_RESTART, SPNM60_DONE, SPNM60_ABORT
+++};
+++
+++struct spnm60_participant {
+++	struct rproc *target;
+++	struct device *dev;
+++	struct module *owner;
+++	void *data;
+++	int (*run)(void *data, enum spnm60_phase phase);
+++};
+++
+++int spnm60_wcss_claim(struct spnm60_participant *member);
+++bool spnm60_wcss_recover(struct rproc *root);
+++#endif
++--- a/drivers/net/wireless/ath/ath12k/ahb.h
+++++ b/drivers/net/wireless/ath/ath12k/ahb.h
++@@ -53,7 +53,13 @@
++ 	u32 ce_reg_base;
++ };
++ 
+++int ath12k_spnm60_prepare(struct ath12k_base *ab);
+++void ath12k_spnm60_detach(struct ath12k_base *ab);
+++
++ struct ath12k_ahb {
+++	struct notifier_block recovery_nb;
+++	void *recovery_cookie;
+++	bool ce_masked;
++ 	struct ath12k_base *ab;
++ 	struct rproc *tgt_rproc;
++ 	struct clk *xo_clk;
++--- a/drivers/net/wireless/ath/ath12k/ahb.c
+++++ b/drivers/net/wireless/ath/ath12k/ahb.c
++@@ -14,6 +14,7 @@
++ #include <linux/soc/qcom/smem_state.h>
++ #include <linux/of_reserved_mem.h>
++ #include <linux/of_address.h>
+++#include <linux/soc/qcom/spnm60-wcss.h>
++ #include "ahb.h"
++ #include "debug.h"
++ #include "hif.h"
++@@ -346,6 +347,17 @@
++ 
++ static int ath12k_ahb_start(struct ath12k_base *ab)
++ {
+++	struct ath12k_ahb *ahb = ath12k_ab_to_ahb(ab);
+++	int i;
+++
+++	if (READ_ONCE(ahb->ce_masked)) {
+++		WRITE_ONCE(ahb->ce_masked, false);
+++		for (i = 0; i < ab->hw_params->ce_count; i++) {
+++			if (ath12k_ce_get_attr_flags(ab, i) & CE_ATTR_DIS_INTR)
+++				continue;
+++			enable_irq(ab->irq_num[ATH12K_IRQ_CE0_OFFSET + i]);
+++		}
+++	}
++ 	ath12k_ahb_ce_irqs_enable(ab);
++ 	ath12k_ce_rx_post_buf(ab);
++ 
++@@ -577,6 +589,8 @@
++ {
++ 	struct ath12k_ce_pipe *ce_pipe = from_work(ce_pipe, work, intr_wq);
++ 
+++	if (READ_ONCE(ath12k_ab_to_ahb(ce_pipe->ab)->ce_masked))
+++		return;
++ 	ath12k_ce_per_engine_service(ce_pipe->ab, ce_pipe->pipe_num);
++ 
++ 	ath12k_ahb_ce_irq_enable(ce_pipe->ab, ce_pipe->pipe_num);
++@@ -868,6 +882,123 @@
++ 	return 0;
++ }
++ 
+++/* IPQ5332 CE register access may be unavailable after root loss. Mask
+++ * Linux IRQs, drain existing BH work, and unmask only at HIF start.
+++ * Hybrid QCN6432 already has its own synchronized CE mask operation.
+++ */
+++static void ath12k_spnm60_mask_ce(struct ath12k_base *ab)
+++{
+++	struct ath12k_ahb *ahb = ath12k_ab_to_ahb(ab);
+++	int i;
+++
+++	ath12k_ce_rx_stop(ab);
+++	timer_delete_sync(&ab->rx_replenish_retry);
+++	if (ab->hw_params->hybrid_bus_type)
+++		return;
+++	WRITE_ONCE(ahb->ce_masked, true);
+++	for (i = 0; i < ab->hw_params->ce_count; i++) {
+++		if (ath12k_ce_get_attr_flags(ab, i) & CE_ATTR_DIS_INTR)
+++			continue;
+++		disable_irq(ab->irq_num[ATH12K_IRQ_CE0_OFFSET + i]);
+++	}
+++	ath12k_ahb_cancel_workqueue(ab);
+++}
+++
+++static int ath12k_spnm60_run(void *data, enum spnm60_phase phase)
+++{
+++	struct ath12k_base *ab = data;
+++	struct ath12k_ahb *ahb = ath12k_ab_to_ahb(ab);
+++	struct ath12k_qmi *qmi = &ab->qmi;
+++	int ret;
+++
+++	switch (phase) {
+++	case SPNM60_DRAIN:
+++		ret = ath12k_spnm60_prepare(ab);
+++		if (ret)
+++			return ret;
+++		ath12k_spnm60_mask_ce(ab);
+++		return 0;
+++	case SPNM60_DOWN:
+++		ath12k_ahb_power_down(ab, false);
+++		if (ahb->child_booted)
+++			return -EIO;
+++		ath12k_spnm60_detach(ab);
+++		return 0;
+++	case SPNM60_ARM:
+++		if (!wait_for_completion_timeout(&qmi->service_lost, 5 * HZ))
+++			return -ETIMEDOUT;
+++		flush_work(&qmi->event_work);
+++		spin_lock(&qmi->event_lock);
+++		ret = -EBUSY;
+++		if (!qmi->connected &&
+++		    atomic_read(&qmi->recovery_state) == SPNM_DRAINING) {
+++			reinit_completion(&qmi->recovery_ready);
+++			atomic_set(&qmi->recovery_state, SPNM_WAIT_SERVER);
+++			ret = 0;
+++		}
+++		spin_unlock(&qmi->event_lock);
+++		return ret;
+++	case SPNM60_UP:
+++		return ath12k_ahb_power_up(ab);
+++	case SPNM60_READY:
+++		if (!wait_for_completion_timeout(&qmi->recovery_ready, 30 * HZ))
+++			return -ETIMEDOUT;
+++		return atomic_read(&qmi->recovery_state) == SPNM_READY ? 0 : -EIO;
+++	case SPNM60_RESTART:
+++		if (atomic_cmpxchg(&qmi->recovery_state, SPNM_READY,
+++				   SPNM_RESTART) != SPNM_READY)
+++			return -ENODEV;
+++		set_bit(ATH12K_FLAG_RECOVERY, &ab->dev_flags);
+++		return queue_work(ab->workqueue, &ab->restart_work) ? 0 : -EBUSY;
+++	case SPNM60_DONE:
+++		if (!wait_for_completion_timeout(&ab->reset_complete, 40 * HZ))
+++			return -ETIMEDOUT;
+++		flush_work(&ab->restart_work);
+++		if (ab->is_reset || atomic_read(&ab->reset_count) ||
+++		    !completion_done(&ab->restart_completed) ||
+++		    test_bit(ATH12K_FLAG_CRASH_FLUSH, &ab->dev_flags) ||
+++		    !READ_ONCE(qmi->connected) ||
+++		    atomic_cmpxchg(&qmi->recovery_state, SPNM_RESTART,
+++				   SPNM_IDLE) != SPNM_RESTART)
+++			return -EIO;
+++		return 0;
+++	case SPNM60_ABORT:
+++		if (atomic_read(&qmi->recovery_state) != SPNM_IDLE) {
+++			atomic_set(&qmi->recovery_state, SPNM_FAILED);
+++			cancel_work_sync(&ab->restart_work);
+++			set_bit(ATH12K_FLAG_CRASH_FLUSH, &ab->dev_flags);
+++		}
+++		return 0;
+++	}
+++	return -EINVAL;
+++}
+++
+++static int ath12k_spnm60_claim(struct notifier_block *nb,
+++			      unsigned long event, void *data)
+++{
+++	struct ath12k_ahb *ahb = container_of(nb, struct ath12k_ahb, recovery_nb);
+++	struct spnm60_participant *member = data;
+++	struct ath12k_base *ab = ahb->ab;
+++
+++	if (ahb->tgt_rproc != member->target)
+++		return NOTIFY_DONE;
+++	if (!device_trylock(ab->dev))
+++		return NOTIFY_BAD;
+++	if (!ahb->child_booted || !ab->ag || ab->is_reset ||
+++	    test_bit(ATH12K_FLAG_UNREGISTERING, &ab->dev_flags) ||
+++	    atomic_read(&ab->qmi.recovery_state) != SPNM_IDLE ||
+++	    !try_module_get(THIS_MODULE)) {
+++		device_unlock(ab->dev);
+++		return NOTIFY_BAD;
+++	}
+++
+++	member->dev = get_device(ab->dev);
+++	member->owner = THIS_MODULE;
+++	member->data = ab;
+++	member->run = ath12k_spnm60_run;
+++	return NOTIFY_STOP;
+++}
+++
++ static int ath12k_ahb_root_pd_state_notifier(struct notifier_block *nb,
++ 					     const unsigned long event, void *data)
++ {
++@@ -901,6 +1032,11 @@
++ {
++ 	struct ath12k_ahb *ab_ahb = ath12k_ab_to_ahb(ab);
++ 
+++	if (ab_ahb->recovery_cookie) {
+++		qcom_unregister_ssr_notifier(ab_ahb->recovery_cookie,
+++					     &ab_ahb->recovery_nb);
+++		ab_ahb->recovery_cookie = NULL;
+++	}
++ 	if (!ab_ahb->root_pd_notifier) {
++ 		ath12k_err(ab, "Rproc notifier not registered\n");
++ 		return;
++@@ -973,8 +1109,16 @@
++ 		goto err_put_rproc;
++ 	}
++ 
++-	if (ab_ahb->delegated)
+++	if (ab_ahb->delegated) {
+++		if (ab->spnm60du) {
+++			ab_ahb->recovery_nb.notifier_call = ath12k_spnm60_claim;
+++			ab_ahb->recovery_cookie = qcom_register_ssr_notifier(
+++				SPNM60_WCSS_CHAIN, &ab_ahb->recovery_nb);
+++			if (IS_ERR_OR_NULL(ab_ahb->recovery_cookie))
+++				ab_ahb->recovery_cookie = NULL;
+++		}
++ 		return 0;
+++	}
++ 
++ 	if (ab_ahb->tgt_rproc->state != RPROC_RUNNING) {
++ 		ret = ath12k_ahb_boot_root_pd(ab);
++--- a/drivers/net/wireless/ath/ath12k/core.c
+++++ b/drivers/net/wireless/ath/ath12k/core.c
++@@ -1575,6 +1575,63 @@
++ 	complete(&ab->driver_recovery);
++ }
++ 
+++/* This path is entered only by the MPD coordinator, with the device
+++ * pinned. One registered, open MAC per group is required for this trial.
+++ */
+++int ath12k_spnm60_prepare(struct ath12k_base *ab)
+++{
+++	struct ath12k_hw_group *ag = ab->ag;
+++	struct ath12k_hw *ah;
+++	int ret = -EBUSY;
+++
+++	if (atomic_cmpxchg(&ab->qmi.recovery_state, SPNM_IDLE,
+++			   SPNM_DRAINING) != SPNM_IDLE)
+++		return -EBUSY;
+++	flush_work(&ab->qmi.event_work);
+++	cancel_work_sync(&ab->restart_work);
+++
+++	mutex_lock(&ag->mutex);
+++	ah = ath12k_ag_to_ah(ag, 0);
+++	if (ag->num_devices != 1 || ag->num_hw != 1 || !ah ||
+++	    ah->num_radio != 1 || ag->num_started != 1 || !ab->hw_group_ref ||
+++	    ab->is_reset || atomic_read(&ab->reset_count) ||
+++	    !test_bit(ATH12K_FLAG_QMI_FW_READY_COMPLETE, &ab->dev_flags) ||
+++	    !test_bit(ATH12K_FLAG_REGISTERED, &ab->dev_flags) ||
+++	    test_bit(ATH12K_FLAG_RECOVERY, &ab->dev_flags) ||
+++	    test_bit(ATH12K_FLAG_QMI_FAIL, &ab->dev_flags) ||
+++	    test_bit(ATH12K_FLAG_UNREGISTERING, &ab->dev_flags) ||
+++	    READ_ONCE(ah->state) != ATH12K_HW_STATE_ON)
+++		goto unlock;
+++
+++	atomic_set(&ab->reset_count, 1);
+++	atomic_set(&ab->recovery_count, 0);
+++	reinit_completion(&ab->reset_complete);
+++	reinit_completion(&ab->restart_completed);
+++	reinit_completion(&ab->driver_recovery);
+++	ab->is_reset = true;
+++	ret = 0;
+++unlock:
+++	mutex_unlock(&ag->mutex);
+++	if (ret)
+++		return ret;
+++
+++	ath12k_core_pre_reconfigure_recovery(ab);
+++	ath12k_core_post_reconfigure_recovery(ab);
+++	if (READ_ONCE(ah->state) != ATH12K_HW_STATE_RESTARTING)
+++		return -EBUSY;
+++	ath12k_hif_irq_disable(ab);
+++	ath12k_hif_ce_irq_disable(ab);
+++	return 0;
+++}
+++
+++void ath12k_spnm60_detach(struct ath12k_base *ab)
+++{
+++	mutex_lock(&ab->ag->mutex);
+++	ath12k_core_to_group_ref_put(ab);
+++	ab->qmi.num_radios = U8_MAX;
+++	mutex_unlock(&ab->ag->mutex);
+++}
+++
++ static void ath12k_core_restart(struct work_struct *work)
++ {
++ 	struct ath12k_base *ab = container_of(work, struct ath12k_base, restart_work);
++@@ -1582,8 +1639,20 @@
++ 	struct ath12k_hw *ah;
++ 	int ret, i;
++ 
+++	if (ab->spnm60du && atomic_read(&ab->qmi.recovery_state) != SPNM_IDLE &&
+++	    (atomic_read(&ab->qmi.recovery_state) != SPNM_RESTART ||
+++	     !READ_ONCE(ab->qmi.connected)))
+++		return;
+++
++ 	ret = ath12k_core_reconfigure_on_crash(ab);
++-	if (ret) {
+++	if (ret || (ab->spnm60du &&
+++		    atomic_read(&ab->qmi.recovery_state) == SPNM_FAILED)) {
+++		if (ab->spnm60du &&
+++		    atomic_read(&ab->qmi.recovery_state) != SPNM_IDLE) {
+++			atomic_set(&ab->qmi.recovery_state, SPNM_FAILED);
+++			set_bit(ATH12K_FLAG_CRASH_FLUSH, &ab->dev_flags);
+++			complete(&ab->reset_complete);
+++		}
++ 		ath12k_err(ab, "failed to reconfigure driver on crash recovery\n");
++ 		return;
++ 	}
++--- a/drivers/net/wireless/ath/ath12k/qmi.h
+++++ b/drivers/net/wireless/ath/ath12k/qmi.h
++@@ -74,7 +74,13 @@
++ 	ATH12K_QMI_EVENT_MAX,
++ };
++ 
+++enum ath12k_spnm60_recovery {
+++	SPNM_IDLE, SPNM_DRAINING, SPNM_WAIT_SERVER, SPNM_SERVER,
+++	SPNM_MEMORY, SPNM_BDF, SPNM_READY, SPNM_RESTART, SPNM_FAILED,
+++};
+++
++ struct ath12k_qmi_driver_event {
+++	u32 generation;
++ 	struct list_head list;
++ 	enum ath12k_qmi_event_type type;
++ 	void *data;
++@@ -151,6 +157,12 @@
++ 
++ 	/* protected with struct ath12k_qmi::event_lock */
++ 	bool block_event;
+++	/* A root crash invalidates queued service indications. */
+++	u32 generation;
+++	bool connected;
+++	atomic_t recovery_state;
+++	struct completion recovery_ready;
+++	struct completion service_lost;
++ 
++ 	u8 num_radios;
++ 	struct target_info target;
++--- a/drivers/net/wireless/ath/ath12k/qmi.c
+++++ b/drivers/net/wireless/ath/ath12k/qmi.c
++@@ -3637,6 +3637,7 @@
++ 	event->data = data;
++ 
++ 	spin_lock(&qmi->event_lock);
+++	event->generation = qmi->generation;
++ 	list_add_tail(&event->list, &qmi->event_list);
++ 	spin_unlock(&qmi->event_lock);
++ 
++@@ -3982,6 +3983,17 @@
++ 	}
++ 
++ 	ath12k_dbg(ab, ATH12K_DBG_QMI, "qmi wifi fw qmi service connected\n");
+++	if (ab->spnm60du) {
+++		spin_lock(&qmi->event_lock);
+++		WRITE_ONCE(qmi->generation, qmi->generation + 1);
+++		WRITE_ONCE(qmi->connected, true);
+++		reinit_completion(&qmi->service_lost);
+++		if (atomic_read(&qmi->recovery_state) >= SPNM_SERVER) {
+++			atomic_set(&qmi->recovery_state, SPNM_FAILED);
+++			complete(&qmi->recovery_ready);
+++		}
+++		spin_unlock(&qmi->event_lock);
+++	}
++ 	ath12k_qmi_driver_event_post(qmi, ATH12K_QMI_EVENT_SERVER_ARRIVE, NULL);
++ 
++ 	return ret;
++@@ -3994,6 +4006,18 @@
++ 	struct ath12k_base *ab = qmi->ab;
++ 
++ 	ath12k_dbg(ab, ATH12K_DBG_QMI, "qmi wifi fw del server\n");
+++	if (ab->spnm60du) {
+++		spin_lock(&qmi->event_lock);
+++		WRITE_ONCE(qmi->generation, qmi->generation + 1);
+++		WRITE_ONCE(qmi->connected, false);
+++		if (atomic_read(&qmi->recovery_state) >= SPNM_WAIT_SERVER) {
+++			atomic_set(&qmi->recovery_state, SPNM_FAILED);
+++			set_bit(ATH12K_FLAG_CRASH_FLUSH, &ab->dev_flags);
+++			complete(&qmi->recovery_ready);
+++		}
+++		complete_all(&qmi->service_lost);
+++		spin_unlock(&qmi->event_lock);
+++	}
++ 	ath12k_qmi_driver_event_post(qmi, ATH12K_QMI_EVENT_SERVER_EXIT, NULL);
++ }
++ 
++@@ -4015,6 +4039,65 @@
++ 	}
++ 
++ 	return ret;
+++}
+++
+++/* Only the opt-in lab transaction consumes these events. An old FW_READY
+++ * cannot, by itself, initiate a reset or release the TX flush.
+++ */
+++static bool ath12k_spnm60_event(struct ath12k_qmi *qmi,
+++			       struct ath12k_qmi_driver_event *event)
+++{
+++	int from, to, ret;
+++
+++	from = atomic_read(&qmi->recovery_state);
+++	if (from == SPNM_IDLE)
+++		return false;
+++	if (from == SPNM_DRAINING || from == SPNM_FAILED ||
+++	    event->generation != READ_ONCE(qmi->generation))
+++		return true;
+++
+++	switch (event->type) {
+++	case ATH12K_QMI_EVENT_SERVER_ARRIVE:
+++		if (from != SPNM_WAIT_SERVER)
+++			return true;
+++		ret = ath12k_qmi_event_server_arrive(qmi);
+++		to = SPNM_SERVER;
+++		break;
+++	case ATH12K_QMI_EVENT_HOST_CAP:
+++		if (from != SPNM_SERVER)
+++			return true;
+++		ret = ath12k_qmi_event_host_cap(qmi);
+++		to = SPNM_SERVER;
+++		break;
+++	case ATH12K_QMI_EVENT_REQUEST_MEM:
+++		if (from != SPNM_SERVER)
+++			return true;
+++		ret = ath12k_qmi_event_mem_request(qmi);
+++		to = SPNM_MEMORY;
+++		break;
+++	case ATH12K_QMI_EVENT_FW_MEM_READY:
+++		if (from != SPNM_MEMORY)
+++			return true;
+++		ret = ath12k_qmi_event_load_bdf(qmi);
+++		to = SPNM_BDF;
+++		break;
+++	case ATH12K_QMI_EVENT_FW_READY:
+++		if (from != SPNM_BDF)
+++			return true;
+++		ret = 0;
+++		to = SPNM_READY;
+++		break;
+++	default:
+++		return true;
+++	}
+++
+++	if (ret < 0 || event->generation != READ_ONCE(qmi->generation))
+++		to = SPNM_FAILED;
+++	if (atomic_cmpxchg(&qmi->recovery_state, from, to) == from &&
+++	    (to == SPNM_READY || to == SPNM_FAILED))
+++		complete(&qmi->recovery_ready);
+++
+++	return true;
++ }
++ 
++ static void ath12k_qmi_driver_event_work(struct work_struct *work)
++@@ -4033,6 +4116,9 @@
++ 		spin_unlock(&qmi->event_lock);
++ 
++ 		if (test_bit(ATH12K_FLAG_UNREGISTERING, &ab->dev_flags))
+++			goto skip;
+++
+++		if (ab->spnm60du && ath12k_spnm60_event(qmi, event))
++ 			goto skip;
++ 
++ 		switch (event->type) {
++@@ -4114,6 +4200,9 @@
++ 
++ 	INIT_LIST_HEAD(&ab->qmi.event_list);
++ 	spin_lock_init(&ab->qmi.event_lock);
+++	init_completion(&ab->qmi.recovery_ready);
+++	init_completion(&ab->qmi.service_lost);
+++	atomic_set(&ab->qmi.recovery_state, SPNM_IDLE);
++ 	INIT_WORK(&ab->qmi.event_work, ath12k_qmi_driver_event_work);
++ 
++ 	ret = qmi_add_lookup(&ab->qmi.handle, ATH12K_QMI_WLFW_SERVICE_ID_V01,

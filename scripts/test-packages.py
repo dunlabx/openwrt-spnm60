@@ -95,7 +95,8 @@ def test(root):
     target(root, 'sh', '-ec', '. /etc/uci-defaults/98_spnm60_apk')
     require((conf / 'distfeeds.list').read_text().splitlines() == FEEDS, 'unexpected sources')
     before = installed(root)
-    require(not set(WANTED).intersection(before) and len(before) == 148, 'unexpected preinstall')
+    require(not set(WANTED).intersection(before) and len(before) == 151 and
+            {'nano', 'libncurses6', 'terminfo'} <= before.keys(), 'unexpected preinstall')
     protected = {p.relative_to(root): sha(p.read_bytes()) for p in root.rglob('*')
                  if p.is_file() and not p.is_symlink() and
                  (p.suffix == '.ko' or p.name.startswith('spnm60') or 'firmware' in p.parts)}
