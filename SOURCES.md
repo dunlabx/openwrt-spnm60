@@ -1,9 +1,18 @@
-# Source manifest for 1.0.1
+# Development sources for 1.0.2
+
+The [hostapd delta](patches/dfs-return.patch) applies after the 1.0.1 board
+patch. [Preparation](scripts/prepare.sh) checks the [combined tree](config/openwrt.tree).
+This branch contains source and offline tests only. To test in the ARM64
+builder, run [test-dfs.sh](scripts/test-dfs.sh) with the patched hostapd source
+directory and the package's files/hostapd.uc as arguments. Provide ucode on
+PATH and the ucode and json-c include paths in CPPFLAGS.
+
+## Source manifest for 1.0.1
 
 | Input | Identity |
 |---|---|
 | [OpenWrt](https://github.com/openwrt/openwrt/tree/d6f8e7b7bef8307011b7fb58e68370a4ac5e4663) | d6f8e7b7bef8307011b7fb58e68370a4ac5e4663 |
-| [Board delta](patches/spnm60du.patch) | Applies to that base. [Expected tree](config/openwrt.tree) |
+| [Board delta](patches/spnm60du.patch) | Applies to that base. Original tree is listed below. |
 | [Packages](https://github.com/openwrt/packages/tree/6e46ddbe2ddaee2b4381dbf1a5046ef942b8265b) | 6e46ddbe2ddaee2b4381dbf1a5046ef942b8265b |
 | [LuCI](https://github.com/openwrt/luci/tree/d24568155976063c56ad001a0bd5d10ab4880f3e) | d24568155976063c56ad001a0bd5d10ab4880f3e |
 | Linux 6.18.66 | SHA-256 `ec20b4abccab56c0656ae93aa869d650b3436edb6a88cf557b66fb44911811a9` |
@@ -26,7 +35,9 @@ inputs retain the RC1 label. The 1.0.1 build compiles the modules again,
 checks their contents against the published packages and uses the existing
 catalog only for the matching ABI. The local APK signatures differ.
 
-## Reconstructing the firmware
+## Reconstructing the 1.0.1 firmware
+
+Use the [1.0.1 source revision](https://github.com/dunlabx/openwrt-spnm60/tree/13398ce164b0803b2755eaf417cc75df6a860be3) for these instructions.
 
 Use the [build procedure](README.md#build-on-native-arm64-linux)
 and [repository generator](scripts/repositories.sh) for the final defaults.

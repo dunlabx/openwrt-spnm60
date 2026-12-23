@@ -17,10 +17,10 @@ firmware/ath12k/NOTICE.md firmware/ath12k/IPQ5332/SHA256SUMS firmware/ath12k/QCN
 config/router.seed config/version files/etc/board.d/03_spnm60_lan files/etc/config/dhcp
 files/etc/config/ubihealthd files/etc/uci-defaults/98_spnm60_apk
 files/etc/uci-defaults/99_fix14_default_wifi files/lib/upgrade/keep.d/spnm60du-repositories
-patches/spnm60du.patch scripts/build.sh scripts/catalog.py scripts/check-config.py
+patches/spnm60du.patch patches/dfs-return.patch scripts/build.sh scripts/catalog.py scripts/check-config.py
 scripts/download.sh scripts/export.sh scripts/firmware.py scripts/prepare.sh
 scripts/release.sh scripts/repositories.sh scripts/source-check.py scripts/verify.py
-scripts/test-packages.py'''.split())
+scripts/test-dfs.c scripts/test-dfs.sh scripts/test-dfs.uc scripts/test-packages.py'''.split())
 for version in ('v1.0.0', 'v1.0.1'):
     allowed.update(f'reproducibility/{version}/{name}' for name in
                    ('BUILD_MANIFEST.json', 'package.manifest', 'SHA256SUMS'))
@@ -51,6 +51,7 @@ for name, digest in {
     'config/router.seed': '9b709e3adfea46708a7cabc104cb2f47a546513a1d8423ccc3ea1d9089385aa4',
     'config/boot-ack.sha256': 'ed9d9da954154384771414fe6bd70af534918bdb9bd4a8f9cb9d2a00bfb38fba',
     'config/release-key.pem': '01ad84805fced34a130b9530a3ba235c61d170cc18c6d78771a22a4674d83158',
+    'patches/dfs-return.patch': '9d0e06bbc263e91d250bc27287cbc4a337b8ca4d6ecf59e7c496e75358661b24',
     'patches/spnm60du.patch': '86a0578d7cbd8129f7e2166f590d3f731fc5a7831f7434de23e59ae9bb4a4c92',
 }.items():
     require(sha((SOURCE / name).read_bytes()) == digest, name)

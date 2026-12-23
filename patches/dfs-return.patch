@@ -1,0 +1,504 @@
+diff --git a/package/network/services/hostapd/Makefile b/package/network/services/hostapd/Makefile
+index 1d6fc3e2f85f9b82394435400d1f1c6e2e3d01ff..c9b6c972d4c73b86e7695371f10b3612dc114d8d 100644
+--- a/package/network/services/hostapd/Makefile
++++ b/package/network/services/hostapd/Makefile
+@@ -5,7 +5,7 @@
+ include $(TOPDIR)/rules.mk
+ 
+ PKG_NAME:=hostapd
+-PKG_RELEASE:=2
++PKG_RELEASE:=3
+ 
+ PKG_SOURCE_URL:=https://w1.fi/hostap.git
+ PKG_SOURCE_PROTO:=git
+diff --git a/package/network/services/hostapd/files/hostapd.uc b/package/network/services/hostapd/files/hostapd.uc
+index 218cad4b2df09e5932804a1f8cdabf4962c0bd67..862760a22ea2b91583f749b30fdb8db43ab62a3f 100644
+--- a/package/network/services/hostapd/files/hostapd.uc
++++ b/package/network/services/hostapd/files/hostapd.uc
+@@ -74,12 +74,26 @@ function iface_remove(cfg)
+ 			wdev_remove(bss.ifname);
+ }
+ 
++// A non-DFS primary can still be part of a 160 MHz DFS channel.
++// Keep channel followers and automatic selection under their own control.
++function radio_dfs_restore(radio)
++{
++	return !radio.channel_follow && int(radio.channel) > 0 &&
++	       radio.frequency >= 5000 && radio.frequency < 5925 &&
++	       index(radio.data, "country_code=US") >= 0 &&
++	       index(radio.data, "ieee80211h=1") >= 0 &&
++	       (index(radio.data, "he_oper_chwidth=2") >= 0 ||
++	        index(radio.data, "eht_oper_chwidth=2") >= 0);
++}
++
+ function iface_gen_config(config, start_disabled)
+ {
+ 	let str = `data:
+ ${join("\n", config.radio.data)}
+ channel=${config.radio.channel}
+ `;
++	if (radio_dfs_restore(config.radio))
++		str += "dfs_restore=1\n";
+ 
+ 	for (let i = 0; i < length(config.bss); i++) {
+ 		let bss = config.bss[i];
+@@ -141,7 +155,13 @@ function iface_freq_info(iface, config, params)
+ 	if (freq > 5925 && width > 0 && sec_offset == 0)
+ 		sec_offset = null;
+ 
+-	return hostapd.freq_info(freq, sec_offset, width);
++	let info = hostapd.freq_info(freq, sec_offset, width);
++	// The C switch handler otherwise reuses the previous bandwidth
++	// with the new center frequency on a 5 GHz width change.
++	if (info && !config.radio.channel_follow &&
++	    freq >= 5000 && freq < 5925 && width <= 2)
++		info.oper_chwidth = width;
++	return info;
+ }
+ 
+ function iface_add(phy, config, phy_status)
+@@ -646,6 +666,11 @@ function radio_reload_class(old_radio, new_radio)
+ 	             filter(new_radio.data, radio_line_is_chan)))
+ 		return "same";
+ 
++	// Re-read the fixed profile on entry, replacement or removal. A CSA
++	// alone would retain the old target across an explicit width change.
++	if (radio_dfs_restore(old_radio) || radio_dfs_restore(new_radio))
++		return "restart";
++
+ 	return "channel";
+ }
+ 
+diff --git a/package/network/services/hostapd/patches/900-spnm60-dfs-restore.patch b/package/network/services/hostapd/patches/900-spnm60-dfs-restore.patch
+new file mode 100644
+index 0000000000000000000000000000000000000000..7cae3dee3fc490cc9c406388f42055bd5df7d5ee
+--- /dev/null
++++ b/package/network/services/hostapd/patches/900-spnm60-dfs-restore.patch
+@@ -0,0 +1,427 @@
++Restore a fixed 5 GHz profile after a DFS fallback
++
++Use a legal non-radar 80 MHz fallback if possible and keep the configured
++target separate from the live channel. On NOP completion, consult the wiphy
++before using the existing CSA or foreground CAC path. Do not bypass DFS.
++The OpenWrt radio configuration opts in only fixed US HE/EHT160 APs.
++
++--- a/hostapd/config_file.c
+++++ b/hostapd/config_file.c
++@@ -2526,6 +2526,8 @@
++ 		conf->ieee80211d = atoi(pos);
++ 	} else if (os_strcmp(buf, "ieee80211h") == 0) {
++ 		conf->ieee80211h = atoi(pos);
+++	} else if (os_strcmp(buf, "dfs_restore") == 0) {
+++		conf->dfs_restore = !!atoi(pos);
++ 	} else if (os_strcmp(buf, "ieee8021x") == 0) {
++ 		bss->ieee802_1x = atoi(pos);
++ 	} else if (os_strcmp(buf, "eapol_version") == 0) {
++@@ -5368,6 +5370,15 @@
++ 	}
++ #endif /* WPA_IGNORE_CONFIG_ERRORS */
++ 
+++	/* Preserve the configured target before DFS updates the live channel. */
+++	if (conf && conf->dfs_restore && !conf->acs && conf->channel &&
+++	    conf->secondary_channel &&
+++	    hostapd_get_oper_chwidth(conf) == CONF_OPER_CHWIDTH_160MHZ &&
+++	    !hostapd_get_oper_centr_freq_seg1_idx(conf)) {
+++		conf->dfs_target = conf->channel;
+++		conf->dfs_secondary = conf->secondary_channel;
+++		conf->dfs_center = hostapd_get_oper_centr_freq_seg0_idx(conf);
+++	}
++ 	return conf;
++ }
++ 
++--- a/hostapd/ctrl_iface.c
+++++ b/hostapd/ctrl_iface.c
++@@ -2507,6 +2507,12 @@
++ 		dfs_range += hostapd_is_dfs_overlap(
++ 			iface, bandwidth, settings.freq_params.center_freq2);
++ 
+++	/* Reject a blocked 160 MHz request before disabling a working AP. */
+++	if (hostapd_dfs_reject_switch(iface, &settings.freq_params)) {
+++		wpa_printf(MSG_INFO, "DFS: cannot validate requested 160 MHz block");
+++		return -1;
+++	}
+++
++ 	if (dfs_range) {
++ 		ret = ieee80211_freq_to_chan(settings.freq_params.freq, &chan);
++ 		if (ret == NUM_HOSTAPD_MODES) {
++@@ -2528,6 +2534,7 @@
++ 			   settings.freq_params.bandwidth,
++ 			   settings.freq_params.center_freq1);
++ 
+++		iface->conf->dfs_fallback = 0;
++ 		/* Perform CAC and switch channel */
++ 		iface->is_ch_switch_dfs = true;
++ 		hostapd_switch_channel_fallback(iface, &settings.freq_params);
++@@ -2553,6 +2560,8 @@
++ 		}
++ 	}
++ 
+++	if (iface->num_bss != num_err)
+++		iface->conf->dfs_fallback = 0;
++ 	return (iface->num_bss == num_err) ? ret : 0;
++ #else /* NEED_AP_MLME */
++ 	return -1;
++--- a/src/ap/ap_config.h
+++++ b/src/ap/ap_config.h
++@@ -1153,6 +1153,10 @@
++ 	int ieee80211d;
++ 
++ 	int ieee80211h; /* DFS */
+++	/* Fixed 160 MHz profile and active radar fallback, in channel units. */
+++	bool dfs_restore;
+++	u8 dfs_target, dfs_center, dfs_fallback;
+++	int dfs_secondary;
++ 
++ 	/*
++ 	 * Local power constraint is an octet encoded as an unsigned integer in
++--- a/src/ap/dfs.c
+++++ b/src/ap/dfs.c
++@@ -19,11 +19,14 @@
++ #include "ap_drv_ops.h"
++ #include "drivers/driver.h"
++ #include "dfs.h"
+++#include "hw_features.h"
+++#include "utils/eloop.h"
++ #include "crypto/crypto.h"
++ 
++ 
++ enum dfs_channel_type {
++ 	DFS_ANY_CHANNEL,
+++	DFS_NON_RADAR, /* immediate service without a CAC */
++ 	DFS_AVAILABLE, /* non-radar or radar-available */
++ 	DFS_NO_CAC_YET, /* radar-not-yet-available */
++ };
++@@ -78,6 +81,9 @@
++ static int dfs_channel_available(struct hostapd_channel_data *chan,
++ 				 enum dfs_channel_type type)
++ {
+++	if (type == DFS_NON_RADAR &&
+++	    (chan->flag & (HOSTAPD_CHAN_RADAR | HOSTAPD_CHAN_NO_IR)))
+++		return 0;
++ 	if (type == DFS_NO_CAC_YET) {
++ 		/* Select only radar channel where CAC has not been
++ 		 * performed yet
++@@ -230,6 +236,117 @@
++ 		return 1;
++ 
++ 	return freq_range_list_includes(&iface->conf->acs_ch_list, chan->chan);
+++}
+++
+++
+++/* This policy is for a fixed, contiguous 5 GHz channel on a single AP.
+++ * Do not override DFS offload or background CAC. */
+++static bool dfs_local_ap(struct hostapd_iface *iface)
+++{
+++	struct hostapd_config *conf = iface->conf;
+++
+++	if (iface->num_bss != 1 || conf->num_bss != 1)
+++		return false;
+++#ifdef CONFIG_IEEE80211BE
+++	if (conf->bss[0]->mld_ap)
+++		return false;
+++#endif /* CONFIG_IEEE80211BE */
+++	return !conf->acs && conf->ieee80211h &&
+++		conf->country[0] == 'U' && conf->country[1] == 'S' &&
+++		iface->dfs_domain == HOSTAPD_DFS_REGION_FCC &&
+++		conf->hw_mode == HOSTAPD_MODE_IEEE80211A &&
+++		is_5ghz_freq(iface->freq) && !iface->assisted_dfs &&
+++		!dfs_use_radar_background(iface) &&
+++		(iface->drv_flags & WPA_DRIVER_FLAGS_RADAR) &&
+++		!(iface->drv_flags & WPA_DRIVER_FLAGS_DFS_OFFLOAD) &&
+++		!hostapd_get_punct_bitmap(iface->bss[0]);
+++}
+++
+++
+++/* DFS_USABLE allows normal CAC. Only DFS_AVAILABLE permits immediate use.
+++ * Query the wiphy without replacing an active BSS's channel table. */
+++static bool dfs_check_160(struct hostapd_iface *iface, int freq, int center,
+++			  int sec, bool *cac)
+++{
+++	struct hostapd_hw_modes *modes, *mode;
+++	struct hostapd_channel_data *first, *ch, *known;
+++	int m, i, offset;
+++	u16 n = 0, flags;
+++	u8 domain = 0;
+++	bool ok = false;
+++
+++	if (!iface->current_mode || !is_5ghz_freq(freq) ||
+++	    !is_5ghz_freq(center))
+++		return false;
+++	offset = freq - (center - 70);
+++	if (offset < 0 || offset > 140 || offset % 20 ||
+++	    sec != (offset % 40 ? -1 : 1))
+++		return false;
+++
+++	modes = hostapd_get_hw_feature_data(iface->bss[0], &n, &flags, &domain);
+++	if (!modes)
+++		return false;
+++	for (m = 0; m < n && domain == iface->dfs_domain; m++) {
+++		mode = &modes[m];
+++		if (mode->mode != HOSTAPD_MODE_IEEE80211A)
+++			continue;
+++		first = dfs_get_chan_data(mode, center - 70, 0);
+++		if (!first)
+++			continue;
+++		ch = dfs_get_chan_data(mode, freq, 0);
+++		if (!ch || !dfs_is_chan_allowed(first, 8) ||
+++		    !chan_pri_allowed(ch) ||
+++		    !chan_bw_allowed(ch, 40, sec > 0, 1) ||
+++		    !is_in_chanlist(iface, ch) ||
+++		    ch->max_tx_power < iface->conf->min_tx_power ||
+++		    !dfs_chan_range_available(mode, first - mode->channels,
+++					      8, DFS_ANY_CHANNEL))
+++			break;
+++
+++		*cac = false;
+++		for (i = 0; i < 8; i++) {
+++			int state;
+++
+++			ch = dfs_get_chan_data(mode, center - 70 + 20 * i, 0);
+++			if (!ch ||
+++			    !chan_in_current_hw_info(iface->current_hw_info, ch) ||
+++			    ((ch->flag & HOSTAPD_CHAN_INDOOR_ONLY) &&
+++			     iface->conf->country[2] == 'O'))
+++				break;
+++			known = dfs_get_chan_data(iface->current_mode,
+++						  ch->freq, 0);
+++			if (!known || ((known->flag ^ ch->flag) &
+++				       HOSTAPD_CHAN_RADAR))
+++				break;
+++			if (!(ch->flag & HOSTAPD_CHAN_RADAR)) {
+++				if (ch->flag & HOSTAPD_CHAN_NO_IR)
+++					break;
+++				continue;
+++			}
+++			state = ch->flag & HOSTAPD_CHAN_DFS_MASK;
+++			if (state == HOSTAPD_CHAN_DFS_USABLE)
+++				*cac = true;
+++			else if (state != HOSTAPD_CHAN_DFS_AVAILABLE)
+++				break;
+++		}
+++		ok = i == 8;
+++		break;
+++	}
+++	hostapd_free_hw_features(modes, n);
+++	return ok;
+++}
+++
+++
+++bool hostapd_dfs_reject_switch(struct hostapd_iface *iface,
+++			       const struct hostapd_freq_params *target)
+++{
+++	bool cac;
+++
+++	return target->bandwidth == 160 && is_5ghz_freq(target->freq) &&
+++		iface->state == HAPD_IFACE_ENABLED && dfs_local_ap(iface) &&
+++		(target->center_freq2 ||
+++		 !dfs_check_160(iface, target->freq, target->center_freq1,
+++				target->sec_channel_offset, &cac));
++ }
++ 
++ 
++@@ -556,6 +673,30 @@
++ 	if (mode->mode != HOSTAPD_MODE_IEEE80211A)
++ 		return NULL;
++ 
+++	/* Prefer immediate service to starting another foreground CAC.
+++	 * Use the normal channel list, bandwidth and hardware filters. */
+++	if (!is_mesh && type != DFS_NO_CAC_YET && iface->conf->dfs_restore &&
+++	    iface->conf->ieee80211n && iface->conf->secondary_channel &&
+++	    iface->conf->dfs_target &&
+++	    iface->conf->channel == iface->conf->dfs_target &&
+++	    hostapd_get_oper_chwidth(iface->conf) == CONF_OPER_CHWIDTH_160MHZ &&
+++	    hostapd_get_oper_centr_freq_seg0_idx(iface->conf) ==
+++	    iface->conf->dfs_center && dfs_local_ap(iface)) {
+++		hostapd_set_oper_chwidth(iface->conf, CONF_OPER_CHWIDTH_80MHZ);
+++		dfs_find_channel(iface, &chan, 0, DFS_NON_RADAR);
+++		if (chan) {
+++			*secondary_channel = 1;
+++			dfs_adjust_center_freq(iface, chan, 1, -1,
+++					       oper_centr_freq_seg0_idx,
+++					       oper_centr_freq_seg1_idx);
+++			iface->conf->dfs_fallback = chan->chan;
+++			return chan;
+++		}
+++		hostapd_set_oper_chwidth(iface->conf, CONF_OPER_CHWIDTH_160MHZ);
+++	}
+++	if (type == DFS_NON_RADAR)
+++		return NULL;
+++
++ 	/* Get the count first */
++ 	num_available_chandefs = dfs_find_channel(iface, NULL, 0, type);
++ 	wpa_printf(MSG_DEBUG, "DFS: num_available_chandefs=%d",
++@@ -641,15 +782,14 @@
++ }
++ 
++ 
++-static int dfs_set_valid_channel(struct hostapd_iface *iface, int skip_radar)
+++static int dfs_set_valid_channel(struct hostapd_iface *iface,
+++				 enum dfs_channel_type type)
++ {
++ 	struct hostapd_channel_data *channel;
++ 	u8 cf1 = 0, cf2 = 0;
++ 	int sec = 0;
++ 
++-	channel = dfs_get_valid_channel(iface, &sec, &cf1, &cf2,
++-					skip_radar ? DFS_AVAILABLE :
++-					DFS_ANY_CHANNEL);
+++	channel = dfs_get_valid_channel(iface, &sec, &cf1, &cf2, type);
++ 	if (!channel) {
++ 		wpa_printf(MSG_ERROR, "could not get valid channel");
++ 		return -1;
++@@ -658,6 +798,9 @@
++ 	iface->freq = channel->freq;
++ 	iface->conf->channel = channel->chan;
++ 	iface->conf->secondary_channel = sec;
+++	if (iface->conf->dfs_fallback &&
+++	    iface->conf->dfs_fallback == channel->chan)
+++		iface->conf->op_class = 128; /* 5 GHz, 80 MHz */
++ 	hostapd_set_oper_centr_freq_seg0_idx(iface->conf, cf1);
++ 	hostapd_set_oper_centr_freq_seg1_idx(iface->conf, cf2);
++ 
++@@ -855,7 +998,6 @@
++ int hostapd_handle_dfs(struct hostapd_iface *iface)
++ {
++ 	int res, n_chans, n_chans1, start_chan_idx, start_chan_idx1;
++-	int skip_radar = 0;
++ 
++ 	if (is_6ghz_freq(iface->freq))
++ 		return 1;
++@@ -908,7 +1050,7 @@
++ 		wpa_printf(MSG_DEBUG, "DFS %d chans unavailable - choose other channel: %s",
++ 			   res, res ? "yes": "no");
++ 		if (res) {
++-			if (dfs_set_valid_channel(iface, skip_radar) < 0) {
+++			if (dfs_set_valid_channel(iface, DFS_ANY_CHANNEL) < 0) {
++ 				hostapd_set_state(iface, HAPD_IFACE_DFS);
++ 				return 0;
++ 			}
++@@ -940,6 +1082,10 @@
++ 
++ 	if (res) {
++ 		wpa_printf(MSG_ERROR, "DFS start_dfs_cac() failed, %d", res);
+++		/* A refused CAC must never authorize the requested channel. */
+++		if (iface->conf->dfs_target && !iface->cac_started &&
+++		    dfs_set_valid_channel(iface, DFS_NON_RADAR) == 0)
+++			return 1;
++ 		return -1;
++ 	}
++ 
++@@ -958,7 +1104,7 @@
++ 		 * Let's select a random channel according to the
++ 		 * regulations and perform CAC on dedicated radar chain.
++ 		 */
++-		res = dfs_set_valid_channel(iface, 1);
+++		res = dfs_set_valid_channel(iface, DFS_AVAILABLE);
++ 		if (res < 0)
++ 			return res;
++ 
++@@ -1096,6 +1242,64 @@
++ }
++ 
++ 
+++/* Called once outside nl80211's BSS iteration: the normal foreground
+++ * CAC path can tear down the BSS which received NOP_FINISHED. */
+++static void dfs_restore_channel(void *ctx, void *unused)
+++{
+++	struct hostapd_iface *iface = ctx;
+++	struct hostapd_config *conf = iface->conf;
+++	struct hostapd_hw_modes *mode = iface->current_mode;
+++	struct hostapd_freq_params p;
+++	struct wpa_channel_info ci = { 0 };
+++	int freq, center;
+++	bool cac;
+++
+++	if (!mode || !conf->dfs_restore || !conf->dfs_fallback ||
+++	    !conf->dfs_target ||
+++	    iface->state != HAPD_IFACE_ENABLED || iface->cac_started ||
+++	    hostapd_csa_in_progress(iface) || !dfs_local_ap(iface) ||
+++	    !iface->bss[0]->drv_priv || conf->channel != conf->dfs_fallback ||
+++	    hostapd_get_oper_chwidth(conf) != CONF_OPER_CHWIDTH_80MHZ ||
+++	    hostapd_drv_channel_info(iface->bss[0], &ci) ||
+++	    ci.frequency != iface->freq ||
+++	    ci.frequency != 5000 + 5 * conf->dfs_fallback ||
+++	    ci.chanwidth != CHAN_WIDTH_80 ||
+++	    ci.center_frq1 != ci.frequency + 30)
+++		return;
+++
+++	freq = 5000 + 5 * conf->dfs_target;
+++	center = 5000 + 5 * conf->dfs_center;
+++	if (!dfs_check_160(iface, freq, center, conf->dfs_secondary, &cac) ||
+++	    hostapd_set_freq_params(&p, conf->hw_mode, freq, conf->dfs_target,
+++				    0, 0, conf->ieee80211n, conf->ieee80211ac,
+++				    conf->ieee80211ax, conf->ieee80211be,
+++				    conf->dfs_secondary, CONF_OPER_CHWIDTH_160MHZ,
+++				    conf->dfs_center, 0, mode->vht_capab,
+++				    &mode->he_capab[IEEE80211_MODE_AP],
+++				    &mode->eht_capab[IEEE80211_MODE_AP], 0))
+++		return;
+++
+++	conf->dfs_fallback = 0;
+++	wpa_printf(MSG_INFO, "DFS: returning to configured channel %d, CAC=%d",
+++		   conf->dfs_target, cac);
+++	if (cac) {
+++		hostapd_switch_channel_fallback(iface, &p);
+++	} else {
+++		hostapd_set_oper_chwidth(conf, CONF_OPER_CHWIDTH_160MHZ);
+++		hostapd_dfs_request_channel_switch(iface, conf->dfs_target,
+++						  freq, conf->dfs_secondary,
+++						  CONF_OPER_CHWIDTH_80MHZ,
+++						  conf->dfs_center, 0);
+++	}
+++}
+++
+++
+++void hostapd_dfs_cancel_restore(struct hostapd_iface *iface)
+++{
+++	eloop_cancel_timeout(dfs_restore_channel, iface, NULL);
+++}
+++
+++
++ static void hostapd_dfs_update_background_chain(struct hostapd_iface *iface)
++ {
++ 	int sec = 0;
++@@ -1595,11 +1799,16 @@
++ 	if (iface->drv_flags & WPA_DRIVER_FLAGS_DFS_OFFLOAD)
++ 		return 0;
++ 
++-	/* TODO add correct implementation here */
++ 	set_dfs_state(iface, freq, ht_enabled, chan_offset, chan_width,
++ 		      cf1, cf2, HOSTAPD_CHAN_DFS_USABLE);
++ 
++-	if (iface->state == HAPD_IFACE_DFS && !iface->cac_started) {
+++	if (iface->state == HAPD_IFACE_ENABLED && iface->conf->dfs_fallback &&
+++	    abs(freq - (5000 + 5 * iface->conf->dfs_center)) <= 70) {
+++		/* Coalesce per-frequency notifications in this event loop turn. */
+++		hostapd_dfs_cancel_restore(iface);
+++		if (eloop_register_timeout(0, 0, dfs_restore_channel, iface, NULL))
+++			wpa_printf(MSG_WARNING, "DFS: unable to queue channel return");
+++	} else if (iface->state == HAPD_IFACE_DFS && !iface->cac_started) {
++ 		/* Handle cases where all channels were initially unavailable */
++ 		hostapd_handle_dfs(iface);
++ 	} else if (dfs_use_radar_background(iface) &&
++--- a/src/ap/dfs.h
+++++ b/src/ap/dfs.h
++@@ -9,6 +9,9 @@
++ #ifndef DFS_H
++ #define DFS_H
++ 
+++bool hostapd_dfs_reject_switch(struct hostapd_iface *iface,
+++			       const struct hostapd_freq_params *target);
+++void hostapd_dfs_cancel_restore(struct hostapd_iface *iface);
++ int hostapd_handle_dfs(struct hostapd_iface *iface);
++ 
++ int hostapd_dfs_complete_cac(struct hostapd_iface *iface, int success, int freq,
++--- a/src/ap/hostapd.c
+++++ b/src/ap/hostapd.c
++@@ -792,6 +792,7 @@
++ 	wpa_printf(MSG_DEBUG, "%s(%p)", __func__, iface);
++ 	eloop_cancel_timeout(channel_list_update_timeout, iface, NULL);
++ #ifdef NEED_AP_MLME
+++	hostapd_dfs_cancel_restore(iface);
++ 	hostapd_stop_setup_timers(iface);
++ #endif /* NEED_AP_MLME */
++ 	if (iface->current_mode)
