@@ -1,4 +1,11 @@
-# Development sources for 1.0.2
+# Development sources for 1.0.3
+
+Version 1.0.3 stages the board overlay from the Git tree with a fixed mask.
+The build checks root ownership and directory and file modes in the actual
+SquashFS shared by the Factory and Sysupgrade images. It starts the packaged
+`ubusd` as UID and GID 81 in a disposable root and runs a bounded client
+request. These checks cover a startup failure in 1.0.2. Physical boot,
+configuration retention and recovery still require separate validation.
 
 The [hostapd delta](patches/dfs-return.patch) applies after the 1.0.1 board
 patch. [Preparation](scripts/prepare.sh) checks the [combined tree](config/openwrt.tree).

@@ -11,8 +11,12 @@ test "$(git -C feeds/packages rev-parse HEAD)" = 6e46ddbe2ddaee2b4381dbf1a5046ef
 test "$(git -C feeds/luci rev-parse HEAD)" = d24568155976063c56ad001a0bd5d10ab4880f3e
 sha256sum -c "$src/config/boot-ack.sha256"
 cp "$src/config/router.seed" .config
-mkdir -p files
-cp -a "$src"/files/. files/
+# OpenWrt merges this directory into the target root. Copying host modes
+# from a private checkout can block every unprivileged service at exec.
+umask 022
+install -d -m 0755 files
+git -c safe.directory="$src" -c tar.umask=0022 -C "$src" archive --format=tar HEAD:files |
+    tar --no-same-owner --no-same-permissions -xf - -C files
 # Stage only the pinned radio files. Keep notices and checksum lists in Git.
 while read -r _ name; do
     install -Dm644 "$src/firmware/ath12k/$name" "files/lib/firmware/ath12k/$name"

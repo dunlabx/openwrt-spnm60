@@ -5,9 +5,11 @@ import json
 import os
 from pathlib import Path
 import shutil
+import stat
 import subprocess
 import tarfile
 import tempfile
+import time
 
 from firmware import RADIO_MANIFEST, RADIO_SOURCE, RADIOS, SOURCE, manifest, require, sha
 
@@ -58,6 +60,57 @@ def rootfs(ubi):
     raise ValueError('missing ubi_rootfs')
 
 
+def check_overlay_modes(root):
+    # A checkout may legitimately use a private umask. Only Git records
+    # which regular files should be executable in this reviewed overlay.
+    entries = run('git', '-c', f'safe.directory={SOURCE}', '-C', SOURCE,
+                  'ls-tree', '-r', '-t', 'HEAD:files')
+    expected = {'.': stat.S_IFDIR | 0o755}
+    for line in entries.splitlines():
+        fields, name = line.split('\t', 1)
+        mode = int(fields.split()[0], 8)
+        require(mode in (0o040000, 0o100755, 0o100644), f'overlay type {name}')
+        expected[name] = stat.S_IFDIR | 0o755 if stat.S_ISDIR(mode) else mode
+    for name, mode in expected.items():
+        st = (root / name).lstat()
+        require((st.st_mode, st.st_uid, st.st_gid) == (mode, 0, 0),
+                f'rootfs /{name} mode {st.st_mode:o}, expected {mode:o} and root ownership')
+    print('PASS root and overlay permissions', len(expected))
+
+
+def check_ubusd(root):
+    # procd drops privileges before exec and waits for ubus before init.
+    # Exercise both the loader and the socket in the extracted filesystem.
+    accounts = (root / 'etc/passwd').read_text().splitlines()
+    user = [s.split(':') for s in accounts if s.startswith('ubus:')]
+    require(len(user) == 1 and user[0][2:4] == ['81', '81'] and
+            user[0][5] == '/var/run/ubus', 'ubus service identity')
+    home = root / 'tmp/run/ubus'
+    home.mkdir(mode=0o755, parents=True)
+    os.chown(home, 81, 81)
+    sock = home / 'ubus.sock'
+    with subprocess.Popen(['chroot', '--userspec=81:81', '--groups=81', root,
+                           '/sbin/ubusd'], stdin=subprocess.DEVNULL) as daemon:
+        try:
+            deadline = time.monotonic() + 5
+            while not sock.is_socket():
+                require(daemon.poll() is None, f'ubusd exited {daemon.returncode}')
+                require(time.monotonic() < deadline, 'ubus socket timeout')
+                time.sleep(0.05)
+            subprocess.run(['chroot', root, '/bin/ubus', 'list'], check=True,
+                           stdout=subprocess.DEVNULL, timeout=5)
+            require(daemon.poll() is None, 'ubusd exited during client call')
+        finally:
+            if daemon.poll() is None:
+                daemon.terminate()
+                try:
+                    daemon.wait(timeout=2)
+                except subprocess.TimeoutExpired:
+                    daemon.kill()
+                    daemon.wait()
+    print('PASS packaged ubusd running as 81:81 and ubus client round trip')
+
+
 def defaults(root):
     def shell(*args):
         return run('chroot', root, '/bin/sh', '-ec',
@@ -70,7 +123,7 @@ def defaults(root):
     (root / 'tmp/sysinfo').mkdir(parents=True)
     (root / 'tmp/sysinfo/board_name').write_text('linksys,spnm60du-qsdk\n')
     (root / 'tmp/lock').mkdir()
-    (root / 'tmp/run').mkdir()
+    (root / 'tmp/run').mkdir(exist_ok=True)
     conf = root / 'etc/apk/repositories.d'
     dist = conf / 'distfeeds.list'
     legacy = root / 'etc/apk/repositories'
@@ -167,6 +220,8 @@ def validate(tmp):
     squash.write_bytes(rootfs(ubi.read_bytes()))
     root = tmp / 'system'
     run('unsquashfs', '-no-progress', '-excludes', '-d', root, squash, 'dev/console')
+    check_overlay_modes(root)
+    check_ubusd(root)
     keys = check_root(root)
     return dict(kernel_fit=details, ubi_sha256=report['pre_fit_ubi_sha256'],
                 ubi_bytes=ubi.stat().st_size, filesystem_sha256=sha(squash.read_bytes()),

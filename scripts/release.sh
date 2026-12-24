@@ -2,6 +2,7 @@
 # SPDX-License-Identifier: GPL-2.0-only
 # Run in a clean Linux ARM64 builder, with a new output directory.
 set -euo pipefail
+umask 022
 export FORCE_UNSAFE_CONFIGURE=1 PYTHONDONTWRITEBYTECODE=1 SOURCE_DATE_EPOCH=1797724800
 src=${SOURCE_DIR:-/src}
 jobs=${JOBS:-12}
