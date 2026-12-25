@@ -7,24 +7,30 @@ official OpenWrt release builds.
 
 [![Support the Developer](https://img.shields.io/badge/❤️_Support_the_Developer-→-blue?style=for-the-badge)](https://dunlabx.github.io)
 
-[Download from GitHub Releases](https://github.com/dunlabx/openwrt-spnm60/releases/tag/v1.0.1) ·
+[Download from GitHub Releases](https://github.com/dunlabx/openwrt-spnm60/releases/tag/v1.0.3) ·
 [Package catalog](https://dunlabx.github.io/openwrt-spnm60-kmods/) ·
 [Module sources](https://github.com/dunlabx/openwrt-spnm60-kmods/tree/2958d4e11b225618892492b815fce2dd63edcd00/sources/1.0.0-rc1)
 
-**Do not install 1.0.2.** Restrictive directory modes in that build prevented
-`ubusd` from starting. The 1.0.3 candidate uses the committed overlay modes
-and verifies the unprivileged daemon on the extracted root filesystem.
+**Stable release 1.0.3** fixes the startup failure that prevented `ubusd`
+from running in 1.0.2. **Do not install 1.0.2.** The previous recovery
+release is [1.0.1](https://github.com/dunlabx/openwrt-spnm60/releases/tag/v1.0.1).
 
-**This branch builds a 1.0.3 test image.** It includes the 5 GHz width
-handoff, DFS return for fixed US 160 MHz profiles, improved WCSS fault
-reporting, a disabled one-shot recovery experiment and GNU nano 9.2.
-See the [source notes](SOURCES.md) for scope and limitations. Hardware
-validation is pending. The installation examples below refer to 1.0.1.
+The Factory image booted after installation through the Linksys web
+interface. Automatic boot acknowledgement, Ethernet, LuCI and both
+radios worked on the test unit. On 5 GHz, channel 36 at 160 MHz passed
+the radar check and clients connected. The Sysupgrade image passed
+offline checks. A physical upgrade with settings retention is untested.
 
-**Version 1.0.1 is the current stable release.** The owner confirmed that
-preliminary hardware testing passed and accepted the firmware for daily use.
-Extended testing is ongoing. The installation method and individual feature
-results were not recorded.
+### Changes in 1.0.3
+
+- Fixes how hostapd applies a new 5 GHz channel width. For a fixed US
+  HE160 or EHT160 profile, hostapd can return after the radar exclusion
+  ends if the entire channel is eligible. A required channel availability
+  check can interrupt service. A saved 80 MHz profile stays at 80 MHz.
+  Automatic return after a real radar event still needs hardware testing.
+- Improves wireless firmware fault reporting. The cause of the earlier
+  crashes remains open. Experimental recovery is disabled by default.
+- Includes GNU nano 9.2. See the [source notes](SOURCES.md) for details.
 
 Keep a known working recovery route. Use a wired connection and stable
 power throughout installation. Do not install on another board revision.
@@ -37,7 +43,8 @@ power throughout installation. Do not install on another board revision.
 | Management | LuCI, SSH and signed APK packages |
 | Boot | NAND/UBI, automatic acknowledgement of a qualified boot and original bootloader recovery policy |
 
-On a clean installation, connect to a LAN port and open LuCI at
+On a clean installation, isolate the unit from any existing DHCP server,
+connect to a LAN port and open LuCI at
 `http://192.168.1.1/`. Set a strong administrator password. Both radios
 start disabled. Select the correct regulatory country and configure secure
 wireless networks before enabling them. A retained configuration may use a
@@ -48,13 +55,13 @@ different address and radio state. The clean LAN uses `192.168.1.1/24`
 ## Select the right file
 
 Download one image and `SHA256SUMS` from the **same** release.
-[Build records](reproducibility/v1.0.1/) include the installed package list,
+[Build records](reproducibility/v1.0.3/) include the installed package list,
 resolved configurations, symbol versions and original build manifest.
 On macOS, verify your download with the command for the chosen file.
 
 ```sh
-grep '  openwrt-spnm60du-1.0.1-factory.img$' SHA256SUMS | shasum -a 256 -c -
-grep '  openwrt-spnm60du-1.0.1-sysupgrade.bin$' SHA256SUMS | shasum -a 256 -c -
+grep '  openwrt-spnm60du-1.0.3-factory.img$' SHA256SUMS | shasum -a 256 -c -
+grep '  openwrt-spnm60du-1.0.3-sysupgrade.bin$' SHA256SUMS | shasum -a 256 -c -
 ```
 
 Stop on any error. A checksum checks the file against the list.
@@ -92,7 +99,7 @@ confirming. For legacy SCP and SSH, use
 the current address if you changed it. Run these commands on your computer.
 
 ```sh
-scp -O openwrt-spnm60du-1.0.1-sysupgrade.bin SHA256SUMS root@192.168.1.1:/tmp/
+scp -O openwrt-spnm60du-1.0.3-sysupgrade.bin SHA256SUMS root@192.168.1.1:/tmp/
 ssh root@192.168.1.1
 ```
 
@@ -100,8 +107,8 @@ Check the transferred file and preflight on the router.
 
 ```sh
 cd /tmp
-grep '  openwrt-spnm60du-1.0.1-sysupgrade.bin$' SHA256SUMS | sha256sum -c - &&
-    sysupgrade -T /tmp/openwrt-spnm60du-1.0.1-sysupgrade.bin
+grep '  openwrt-spnm60du-1.0.3-sysupgrade.bin$' SHA256SUMS | sha256sum -c - &&
+    sysupgrade -T /tmp/openwrt-spnm60du-1.0.3-sysupgrade.bin
 ```
 
 Proceed only after both checks succeed, the installed handler identifies
@@ -109,7 +116,7 @@ the expected device and running partition, and the backup is safe. The
 following command starts the upgrade with normal settings retention.
 
 ```sh
-sysupgrade /tmp/openwrt-spnm60du-1.0.1-sysupgrade.bin
+sysupgrade /tmp/openwrt-spnm60du-1.0.3-sysupgrade.bin
 ```
 
 Never force a failed check. Reinstall optional packages for the new kernel
@@ -178,6 +185,7 @@ RAM and at least 20 GiB of free build space. Start from a dedicated clone.
 ```sh
 git clone https://github.com/dunlabx/openwrt-spnm60.git
 cd openwrt-spnm60
+git checkout --detach v1.0.3
 ./build.sh
 ```
 
@@ -197,10 +205,11 @@ images, then verifies the kernel ABI, boot inputs, image contents and
 network defaults. Local APK signing keys and build timestamps can cause
 byte differences between builds.
 
-For the exact maintained v1.0.1 build instructions, use the commit linked
-in the [release notes](https://github.com/dunlabx/openwrt-spnm60/releases/tag/v1.0.1).
-The original firmware tag predates the bundled radio files. Use a Git
-clone so the build can verify the source tree.
+The [v1.0.3 tag](https://github.com/dunlabx/openwrt-spnm60/tree/v1.0.3)
+pins the exact source used for both images. Its documentation records the
+testing status at build time. See the [release notes](https://github.com/dunlabx/openwrt-spnm60/releases/tag/v1.0.3)
+for subsequent hardware results. Use a Git clone so the build can verify
+the source tree.
 
 Run the separate [online release check](scripts/test-packages.py) with the
 same checkout and output. This contacts the live package indexes. It uses

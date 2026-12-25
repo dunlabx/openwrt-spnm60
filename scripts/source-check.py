@@ -21,12 +21,13 @@ patches/spnm60du.patch patches/dfs-return.patch patches/wcss-recovery.patch scri
 scripts/download.sh scripts/export.sh scripts/firmware.py scripts/prepare.sh
 scripts/release.sh scripts/repositories.sh scripts/source-check.py scripts/verify.py
 scripts/test-dfs.c scripts/test-dfs.sh scripts/test-dfs.uc scripts/test-packages.py'''.split())
-for version in ('v1.0.0', 'v1.0.1'):
+for version in ('v1.0.0', 'v1.0.1', 'v1.0.3'):
     allowed.update(f'reproducibility/{version}/{name}' for name in
                    ('BUILD_MANIFEST.json', 'package.manifest', 'SHA256SUMS'))
-allowed.update('reproducibility/v1.0.1/' + name for name in
-               ('Module.symvers', 'kernel.abi', 'kernel.config', 'kernel.config.set',
-                'openwrt.config'))
+for version in ('v1.0.1', 'v1.0.3'):
+    allowed.update(f'reproducibility/{version}/{name}' for name in
+                   ('Module.symvers', 'kernel.abi', 'kernel.config', 'kernel.config.set',
+                    'openwrt.config'))
 radios = {str(RADIO_SOURCE / name): digest for name, digest in manifest().items()}
 allowed.update(radios)
 tracked = set(git('ls-files').splitlines())

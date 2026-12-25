@@ -1,11 +1,18 @@
-# Development sources for 1.0.3
+# Release sources for 1.0.3
+
+[Tag v1.0.3](https://github.com/dunlabx/openwrt-spnm60/tree/v1.0.3)
+pins firmware commit `23dd1391f2e83c74a66b563a3609a9a2e4b68bdf`.
+Follow the [build procedure](README.md#build-on-native-arm64-linux) from a
+clean clone. The board, hostapd and WCSS patches together produce OpenWrt
+tree `a7262ba6c0efc9777cd5f587c95224311aa8c380`.
 
 Version 1.0.3 stages the board overlay from the Git tree with a fixed mask.
 The build checks root ownership and directory and file modes in the actual
 SquashFS shared by the Factory and Sysupgrade images. It starts the packaged
 `ubusd` as UID and GID 81 in a disposable root and runs a bounded client
-request. These checks cover a startup failure in 1.0.2. Physical boot,
-configuration retention and recovery still require separate validation.
+request. These checks cover a startup failure in 1.0.2. The Factory image
+subsequently booted on the board. Physical Sysupgrade, configuration
+retention and recovery remain unverified.
 
 The [hostapd delta](patches/dfs-return.patch) applies after the 1.0.1 board
 patch. [Preparation](scripts/prepare.sh) checks the [combined tree](config/openwrt.tree).
@@ -29,7 +36,7 @@ builder, run [test-dfs.sh](scripts/test-dfs.sh) with the patched hostapd source
 directory and the package's files/hostapd.uc as arguments. Provide ucode on
 PATH and the ucode and json-c include paths in CPPFLAGS.
 
-## Source manifest for 1.0.1
+## Source manifest for 1.0.3
 
 | Input | Identity |
 |---|---|
@@ -39,6 +46,7 @@ PATH and the ucode and json-c include paths in CPPFLAGS.
 | [LuCI](https://github.com/openwrt/luci/tree/d24568155976063c56ad001a0bd5d10ab4880f3e) | d24568155976063c56ad001a0bd5d10ab4880f3e |
 | Linux 6.18.66 | SHA-256 `ec20b4abccab56c0656ae93aa869d650b3436edb6a88cf557b66fb44911811a9` |
 | OpenVPN backports 7.2.0.2026082800 | SHA-256 `81443f40d1d825e7d2bcb08b34f4f3269d288e4558f04543e4a56f7f697c7c4d` |
+| [GNU nano 9.2](https://sources.openwrt.org/nano-9.2.tar.xz) | SHA-256 `05ecb99247b782e8a5b3a25ed4101dd034b0236902f7449bc9795b717642f7e9` |
 | Compiler | OpenWrt GCC 14.4.0, musl, ARM64. SOURCE_DATE_EPOCH 1797724800 |
 | [Release key](config/release-key.pem) | SHA-256 `01ad84805fced34a130b9530a3ba235c61d170cc18c6d78771a22a4674d83158` |
 
@@ -53,7 +61,7 @@ copyright notices remain in the assembled source.
 are available independently of this checkout. The [package manifest](https://dunlabx.github.io/openwrt-spnm60-kmods/kmods/6.18.66-1-4b249e7e0537a469b92ab2db872bdcb1/MANIFEST.json)
 records exact versions and dependencies. The [Linux source archive](https://github.com/dunlabx/openwrt-spnm60-kmods/releases/download/m32.165-sources/linux-6.18.66.tar.xz)
 is shared with the earlier module distribution. Module source and build
-inputs retain the RC1 label. The 1.0.1 build compiles the modules again,
+inputs retain the RC1 label. The 1.0.3 build compiles the modules again,
 checks their contents against the published packages and uses the existing
 catalog only for the matching ABI. The local APK signatures differ.
 
@@ -87,6 +95,14 @@ Docker Hub and Debian supply the build environment.
 
 ## Release records
 
+The [1.0.3 build records](reproducibility/v1.0.3/) preserve the original
+checksums, package list, configurations, kernel ABI, symbols and manifest.
+Download all eleven assets from the [1.0.3 release](https://github.com/dunlabx/openwrt-spnm60/releases/tag/v1.0.3)
+to an empty directory and run `sha256sum -c SHA256SUMS` there. Use the
+release copy of [SOURCES.md](https://github.com/dunlabx/openwrt-spnm60/blob/v1.0.3/SOURCES.md)
+for this check. It and the manifest record the state before hardware
+testing. The release notes describe the later Factory installation.
+
 The [1.0.1 build records](reproducibility/v1.0.1/) preserve the original
 manifest, package versions, OpenWrt and Linux configurations, ABI, symbol
 versions and full checksum list. The original
@@ -109,7 +125,7 @@ supply the original build inputs for the older 12-package catalog.
 ## Radio firmware
 
 The checkout contains the [26 IPQ5332 files](firmware/ath12k/IPQ5332/SHA256SUMS)
-and [six QCN6432 files](firmware/ath12k/QCN6432/SHA256SUMS) used by v1.0.1.
+and [six QCN6432 files](firmware/ath12k/QCN6432/SHA256SUMS) used by both v1.0.1 and v1.0.3.
 No existing firmware image is required. To check the files separately,
 run this command from the repository root on Linux.
 
