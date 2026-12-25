@@ -12,8 +12,7 @@ official OpenWrt release builds.
 [Module sources](https://github.com/dunlabx/openwrt-spnm60-kmods/tree/2958d4e11b225618892492b815fce2dd63edcd00/sources/1.0.0-rc1)
 
 **Stable release 1.0.3** fixes the startup failure that prevented `ubusd`
-from running in 1.0.2. **Do not install 1.0.2.** The previous recovery
-release is [1.0.1](https://github.com/dunlabx/openwrt-spnm60/releases/tag/v1.0.1).
+from running in 1.0.2. **Do not install 1.0.2.**
 
 The Factory image booted after installation through the Linksys web
 interface. Automatic boot acknowledgement, Ethernet, LuCI and both

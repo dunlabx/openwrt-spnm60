@@ -69,8 +69,8 @@ catalog only for the matching ABI. The local APK signatures differ.
 
 Use the [1.0.1 source revision](https://github.com/dunlabx/openwrt-spnm60/tree/13398ce164b0803b2755eaf417cc75df6a860be3) for these instructions.
 
-Use the [build procedure](README.md#build-on-native-arm64-linux)
-and [repository generator](scripts/repositories.sh) for the final defaults.
+Use the [1.0.1 build procedure](https://github.com/dunlabx/openwrt-spnm60/blob/13398ce164b0803b2755eaf417cc75df6a860be3/README.md#build-on-native-arm64-linux)
+and [repository generator](https://github.com/dunlabx/openwrt-spnm60/blob/13398ce164b0803b2755eaf417cc75df6a860be3/scripts/repositories.sh) for that revision.
 The public OpenWrt base plus the patch yields tree
 `640631455819f77e03159417d7bc007a594625cd`. The same tree is available
 as [openwrt-source.tar.xz](https://dunlabx.github.io/openwrt-spnm60-kmods/sources/1.0.0-rc1/openwrt-source.tar.xz).
@@ -97,26 +97,27 @@ Docker Hub and Debian supply the build environment.
 
 The [1.0.3 build records](reproducibility/v1.0.3/) preserve the original
 checksums, package list, configurations, kernel ABI, symbols and manifest.
-Download all eleven assets from the [1.0.3 release](https://github.com/dunlabx/openwrt-spnm60/releases/tag/v1.0.3)
-to an empty directory and run `sha256sum -c SHA256SUMS` there. Use the
-release copy of [SOURCES.md](https://github.com/dunlabx/openwrt-spnm60/blob/v1.0.3/SOURCES.md)
-for this check. It and the manifest record the state before hardware
-testing. The release notes describe the later Factory installation.
+The [1.0.3 release](https://github.com/dunlabx/openwrt-spnm60/releases/tag/v1.0.3)
+contains Factory, Sysupgrade and a two-image `SHA256SUMS`. Follow the
+[download checks](README.md#select-the-right-file) for one image, or run
+`sha256sum -c SHA256SUMS` in a directory containing all three files.
+
+For the full build check, copy the eight files in `reproducibility/v1.0.3/`
+to a separate directory. Add both images and the original
+[tagged SOURCES.md](https://github.com/dunlabx/openwrt-spnm60/blob/v1.0.3/SOURCES.md).
+Run `sha256sum -c SHA256SUMS` there using the full list from the build
+records. These records predate hardware testing. The release notes
+describe the later Factory installation.
 
 The [1.0.1 build records](reproducibility/v1.0.1/) preserve the original
 manifest, package versions, OpenWrt and Linux configurations, ABI, symbol
 versions and full checksum list. The original
 [source inventory](https://github.com/dunlabx/openwrt-spnm60/blob/cc0268770844e6332a4c755153380c2ba1ca404f/SOURCES.md)
-is part of the unchanged firmware tag. The historical radio URL and testing
-state in these records describe the original build. The
-[release notes](https://github.com/dunlabx/openwrt-spnm60/releases/tag/v1.0.1)
-link the maintained build commit and current acceptance status. Use that
-commit for a pinned rebuild. It preserves the board patch, configuration,
+is part of the unchanged firmware tag. The 1.0.1 images are no longer published.
+Use the [maintained 1.0.1 revision](https://github.com/dunlabx/openwrt-spnm60/tree/13398ce164b0803b2755eaf417cc75df6a860be3)
+for a pinned rebuild. It preserves the board patch, configuration,
 runtime overlay, repository generator and boot inputs.
 
-For the original full checksum list, combine the records with both released
-images and `git show v1.0.1:SOURCES.md > SOURCES.md` in a separate directory
-inside the clone. The release download checklist covers the two images only.
 The [earlier records](reproducibility/v1.0.0/) preserve the previous manifests
 and checksums. Their source tar is the identical supplement linked above.
 The [legacy module sources](https://github.com/dunlabx/openwrt-spnm60-kmods/tree/2958d4e11b225618892492b815fce2dd63edcd00/sources/legacy-build)
